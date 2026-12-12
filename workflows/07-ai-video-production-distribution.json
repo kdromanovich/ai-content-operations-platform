@@ -380,7 +380,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 1, platform: 'youtube', result: $json } };"
+        "jsCode": "const submission = $('YouTube: Publish — Set 1').first().json;\nreturn { json: { branch: 1, platform: 'youtube', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "c9f5e755-b755-55a6-8a98-15339d630c9f",
       "name": "YouTube: Publication Result — Set 1",
@@ -448,7 +448,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 1, platform: 'instagram', result: $json } };"
+        "jsCode": "const submission = $('Instagram: Publish — Set 1').first().json;\nreturn { json: { branch: 1, platform: 'instagram', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "51217a4a-b524-5355-ad5f-2f488b0fdd9b",
       "name": "Instagram: Publication Result — Set 1",
@@ -517,7 +517,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 1, platform: 'tiktok', result: $json } };"
+        "jsCode": "const submission = $('TikTok: Publish — Set 1').first().json;\nreturn { json: { branch: 1, platform: 'tiktok', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "94d7f98e-6afc-5048-b429-e1b6edd98e1c",
       "name": "TikTok: Publication Result — Set 1",
@@ -586,7 +586,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 1, platform: 'threads', result: $json } };"
+        "jsCode": "const submission = $('Threads: Publish — Set 1').first().json;\nreturn { json: { branch: 1, platform: 'threads', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "99353735-76fe-5090-ae19-8476c3228f16",
       "name": "Threads: Publication Result — Set 1",
@@ -682,7 +682,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 2, platform: 'youtube', result: $json } };"
+        "jsCode": "const submission = $('YouTube: Publish — Set 2').first().json;\nreturn { json: { branch: 2, platform: 'youtube', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "07b1f8e2-ab58-5966-80a8-d034eedf5ba2",
       "name": "YouTube: Publication Result — Set 2",
@@ -750,7 +750,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 2, platform: 'instagram', result: $json } };"
+        "jsCode": "const submission = $('Instagram: Publish — Set 2').first().json;\nreturn { json: { branch: 2, platform: 'instagram', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "41db32ab-3998-551b-814c-f97eccd4c733",
       "name": "Instagram: Publication Result — Set 2",
@@ -819,7 +819,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 2, platform: 'tiktok', result: $json } };"
+        "jsCode": "const submission = $('TikTok: Publish — Set 2').first().json;\nreturn { json: { branch: 2, platform: 'tiktok', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "54d2974b-c254-5694-8f18-3f95006e91da",
       "name": "TikTok: Publication Result — Set 2",
@@ -888,7 +888,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 2, platform: 'threads', result: $json } };"
+        "jsCode": "const submission = $('Threads: Publish — Set 2').first().json;\nreturn { json: { branch: 2, platform: 'threads', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "a19be28d-aeaf-51c0-ad82-c1660bcd4a29",
       "name": "Threads: Publication Result — Set 2",
@@ -984,7 +984,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 3, platform: 'youtube', result: $json } };"
+        "jsCode": "const submission = $('YouTube: Publish — Set 3').first().json;\nreturn { json: { branch: 3, platform: 'youtube', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "ec854bc8-6b67-5bd6-b185-939eb8d660e8",
       "name": "YouTube: Publication Result — Set 3",
@@ -1052,7 +1052,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 3, platform: 'instagram', result: $json } };"
+        "jsCode": "const submission = $('Instagram: Publish — Set 3').first().json;\nreturn { json: { branch: 3, platform: 'instagram', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "e180ba00-fd7c-5b2c-a575-34bdc0270370",
       "name": "Instagram: Publication Result — Set 3",
@@ -1121,7 +1121,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 3, platform: 'tiktok', result: $json } };"
+        "jsCode": "const submission = $('TikTok: Publish — Set 3').first().json;\nreturn { json: { branch: 3, platform: 'tiktok', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "510d0bd1-3312-501d-81f3-a3d90abb2194",
       "name": "TikTok: Publication Result — Set 3",
@@ -1190,7 +1190,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return { json: { branch: 3, platform: 'threads', result: $json } };"
+        "jsCode": "const submission = $('Threads: Publish — Set 3').first().json;\nreturn { json: { branch: 3, platform: 'threads', submission_id: submission.postSubmissionId || null, result: $json } };"
       },
       "id": "7dd430a3-3e20-5206-8566-ab100000001",
       "name": "Threads: Publication Result — Set 3",
@@ -1242,7 +1242,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const groups=$input.all().map(i=>i.json).sort((a,b)=>a.branch-b.branch);\nconst base=$('Merge Processing Job Context').item.json;\nfunction getUrl(x){const r=x?.result||{};return String(x?.publicUrl||r.publicUrl||r.url||r.mediaUrl||r.data?.publicUrl||r.data?.url||r.data?.mediaUrl||r.result?.publicUrl||r.result?.url||'').trim();}\nconst labels={youtube:'YouTube',instagram:'Instagram',tiktok:'TikTok',threads:'Threads',vk:'VK'};\nconst flat=[];let text='';\nfor(const g of groups){\n  text+=(text?'\\n\\n':'')+`Сетка ${g.branch}`;\n  const order=g.branch===1?['youtube','instagram','tiktok','threads','vk']:['youtube','instagram','tiktok','threads'];\n  for(const p of order){\n    const row=(g.publication_results||[]).find(x=>x.platform===p);\n    const url=getUrl(row);\n    flat.push({branch:g.branch,platform:p,url,result:row?.result||{}});\n    text+=`\\n${labels[p]}: ${url||'ссылка пока не найдена'}`;\n  }\n}\nreturn {json:{...base,status:'published',publication_results:flat,telegram_text:text,updated_at:new Date().toISOString()}};"
+        "jsCode": "const groups = $input.all().map(item => item.json);\nconst base = $('Merge Processing Job Context').first().json;\nconst labels = {youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', threads: 'Threads', vk: 'VK'};\nconst expected = Object.keys(labels);\nconst flat = [];\nconst lines = [];\n// Compare known permalink identities independently of tracking params and host aliases.\nconst formats = {\n  youtube: /^\\/(?:shorts\\/|live\\/|watch\\?(?:[^#]*&)?v=)([a-zA-Z0-9_-]+)(?:[/?&#]|$)/,\n  instagram: /^\\/(?:p|reel|reels|tv)\\/([a-zA-Z0-9_-]+)(?:[/?#]|$)/,\n  tiktok: /^\\/@[\\w.-]+\\/video\\/(\\d+)(?:[/?#]|$)/,\n  threads: /^\\/@[\\w.-]+\\/post\\/([\\w-]+)(?:[/?#]|$)/,\n  vk: /^\\/wall(-?\\d+_\\d+)(?:[/?#]|$)/,\n};\nfunction identity(url, platform) {\n  const path = url.replace(/^https:\\/\\/[^/]+/i, '');\n  const format = /^https:\\/\\/youtu\\.be\\//i.test(url) ? /^\\/([\\w-]+)(?:[/?#]|$)/ : formats[platform];\n  const id = format.exec(path)?.[1];\n  return id ? platform + ':' + id : null;\n}\nconst allowedDomains = {\n  youtube: ['youtube.com', 'youtu.be'],\n  instagram: ['instagram.com'],\n  tiktok: ['tiktok.com'],\n  threads: ['threads.com', 'threads.net'],\n  vk: ['vk.com', 'vk.ru'],\n};\nfunction postLink(row, platform) {\n  const r = row?.result || {};\n  const layers = [r, r.data, r.result].filter(Boolean);\n  for (const layer of layers) {\n    if (layer.error || layer.success === false || layer.ok === false) return '';\n    const status = String(layer.status || '').trim().toLowerCase();\n    if (status && !['published', 'posted', 'success', 'succeeded', 'completed', 'complete', 'done', '200', '201'].includes(status)) return '';\n  }\n  for (const candidate of [row?.publicUrl, ...layers.flatMap(l => [l.publicUrl, l.url])]) {\n    const url = String(candidate || '').trim();\n    const match = /^https:\\/\\/([a-z0-9.-]+)\\/[^\\s<>\"?#]+[^\\s<>\"]*$/i.exec(url);\n    if (!match) continue;\n    const host = match[1].toLowerCase();\n    if (url.length <= 1024 && allowedDomains[platform].some(d => host === d || host.endsWith('.' + d))\n        && identity(url, platform)) return url;\n  }\n  return '';\n}\nfor (const branch of [1, 2, 3]) {\n  const matches = groups.filter(g => g.branch === branch);\n  const rows = matches.length === 1 && Array.isArray(matches[0].publication_results)\n    ? matches[0].publication_results : [];\n\n  for (const platform of expected) {\n    if (platform === 'vk' && branch !== 1) continue;\n    const hits = rows.filter(row => row?.platform === platform);\n    const url = hits.length === 1 ? postLink(hits[0], platform) : '';\n    const hit = hits.length === 1 ? hits[0] : null;\n    const result = hit?.result || {};\n    const submission_id = hit?.submission_id || result.postSubmissionId || result.data?.postSubmissionId || null;\n    const state = String(result.status || result.data?.status || '').toLowerCase();\n    const failed = result.error || result.success === false || ['error','failed','rejected'].includes(state);\n    flat.push({branch, platform, url, result, submission_id,\n      reason: url ? null : hits.length > 1 ? 'ambiguous' : failed ? 'failed' : submission_id ? 'poll' : 'review'});\n  }\n}\nfor (const row of flat) {\n  if (row.url && flat.some(other => other !== row && other.url &&\n      identity(other.url, other.platform) === identity(row.url, row.platform))) row.reason = 'duplicate_link';\n  row.needs_review = Boolean(row.reason);\n  if (row.platform === 'youtube') lines.push('Сетка ' + row.branch);\n  const text = row.needs_review ? 'требует сверки (' + row.reason + ')' : row.url.replace(/&/g, '&amp;');\n  lines.push(labels[row.platform] + ': ' + text);\n}\nconst count = flat.filter(row => !row.needs_review).length;\nconst status = count === 13 ? 'published' : 'publishing';\nlines.unshift('Получены ссылки: ' + count + '/13');\nif (lines.join('\\n').length > 3800) {\n  lines.splice(1, lines.length, 'Полный отчёт в video_jobs', ...flat.filter(r => r.needs_review).map(r => r.branch + ' · ' + r.platform + ' · ' + r.reason));\n}\nreturn [{json: {...base, status, confirmed_count: count, publication_results: flat,\n  telegram_text: lines.join('\\n'), updated_at: new Date().toISOString()}}];\n"
       },
       "id": "17798f01-e092-5289-a142-11dac0f13447",
       "name": "Collect 13 Final Publication Links",
@@ -1270,7 +1270,7 @@
           "fieldValues": [
             {
               "fieldId": "status",
-              "fieldValue": "published"
+              "fieldValue": "={{ $json.status }}"
             },
             {
               "fieldId": "publication_results",
@@ -1308,7 +1308,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const ids=['100000001','100000001','100000001','100000001'];const b=$json;return ids.map(id=>({json:{...b,admin_chat_id:id}}));"
+        "jsCode": "const ids = String($vars.VIDEO_REPORT_CHAT_IDS || '').split(',').map(x => x.trim()).filter(Boolean);\nif (!ids.length || ids.some(id => !/^-?[1-9]\\d*$/.test(id))) throw Error('Configure VIDEO_REPORT_CHAT_IDS before running workflow 07');\nreturn [...new Set(ids)].map(id => ({json: {...$json, admin_chat_id: id}}));"
       },
       "id": "19f4bad7-2974-5f90-957b-73d6c7a3cbe2",
       "name": "Prepare Telegram Link Summary",
@@ -1379,7 +1379,7 @@
           "parameters": [
             {
               "name": "group_id",
-              "value": "YOUR_VK_OWNER_ID"
+              "value": "={{ $vars.VK_GROUP_ID }}"
             },
             {
               "name": "name",
@@ -1484,7 +1484,7 @@
           "parameters": [
             {
               "name": "owner_id",
-              "value": "YOUR_VK_OWNER_ID"
+              "value": "={{ '-' + $vars.VK_GROUP_ID }}"
             },
             {
               "name": "from_group",
@@ -1524,7 +1524,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const res=$json.response||{};const postId=res.post_id||$json.post_id||'';const url=postId?`https://example.com/wall-100000001_${postId}`:'';return {json:{branch:1,platform:'vk',result:{...$json,publicUrl:url},publicUrl:url}};"
+        "jsCode": "const postId = String($json.response?.post_id || $json.post_id || '');\nconst group = String($vars.VK_GROUP_ID || '').trim();\nconst url = /^[1-9]\\d*$/.test(postId) && /^[1-9]\\d*$/.test(group)\n  ? 'https://vk.com/wall-' + group + '_' + postId : '';\nreturn {json: {branch: 1, platform: 'vk', result: {...$json, publicUrl: url}, publicUrl: url}};"
       },
       "id": "3c48c02f-2ed9-5537-9fa3-fa489f2ef23e",
       "name": "VK: Publication Result — Set 1",
@@ -1538,7 +1538,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const sources=[\n  'FFmpeg 1: Prepare Compression',\n  'FFmpeg 2: Prepare Compression',\n  'FFmpeg 3: Prepare Compression'\n];\nconst paths=[];\nfor(const name of sources){\n  try {\n    for(const i of $(name).all()){\n      const p=String(i.json.final_file_path||'').trim();\n      if(p.startsWith('/files/')) paths.push(p);\n    }\n  } catch(e) {}\n}\nconst unique=[...new Set(paths)];\nconst quoted=unique.map(p=>'\"'+p.replace(/\"/g,'')+'\"').join(' ');\nconst cleanup_command=quoted\n  ? `rm -f ${quoted} && echo \"CLEANED_FILES=${unique.length}\"`\n  : 'echo \"NO_TEMP_FILES\"';\nreturn {json:{...$json,ffmpeg_temp_files:unique,cleanup_command}};"
+        "jsCode": "const sources=[\n  'FFmpeg 1: Prepare Compression',\n  'FFmpeg 2: Prepare Compression',\n  'FFmpeg 3: Prepare Compression'\n];\nconst paths=[];\nfor(const name of sources){\n  try {\n    for(const i of $(name).all()){\n      const p=String(i.json.final_file_path||'').trim();\n      if(/^\\/files\\/heygen_[A-Za-z0-9_-]+_b[123]_\\d+_target30_hard35_blotato\\.mp4$/.test(p)) paths.push(p);\n    }\n  } catch(e) {}\n}\nconst unique=[...new Set(paths)];\nif ($json.status !== 'published' || $json.confirmed_count !== 13) {\n  return {json: {...$json, ffmpeg_temp_files: unique, cleanup_command: 'echo RETAINED_FOR_REVIEW'}};\n}\nconst quoted=unique.map(p=>'\"'+p.replace(/\"/g,'')+'\"').join(' ');\nconst cleanup_command=quoted\n  ? `rm -f ${quoted} && echo \"CLEANED_FILES=${unique.length}\"`\n  : 'echo \"NO_TEMP_FILES\"';\nreturn {json:{...$json,ffmpeg_temp_files:unique,cleanup_command}};"
       },
       "id": "29615a22-c104-5b3c-b963-dbbcc81785ba",
       "name": "Build Final Cleanup Command",

@@ -54,6 +54,8 @@ Create the following instance/project variables:
 | `WORDPRESS_BASE_URL` | Yes for workflow 05 | WordPress origin only, for example `https://cms.example.com` |
 | `CONTENT_OPS_WEBHOOK_SECRET` | Yes before publishing workflows 06/07 | Authenticates external WordPress webhooks |
 | `MAX_API_TOKEN` | Yes for the MAX branch in workflow 06 | MAX request authorization |
+| `VK_GROUP_ID` | Workflow 07 | Positive numeric community ID. The wall owner is its negative. |
+| `VIDEO_REPORT_CHAT_IDS` | Workflow 07 | Comma-separated numeric Telegram recipients. Repeated IDs receive one summary. |
 | `VK_ACCESS_TOKEN` | Yes for the VK branches in workflows 06/07 | VK API authorization |
 | `HEYGEN_AVATAR_ID_1` | Yes for workflow 07 | Presenter for content set 1 |
 | `HEYGEN_AVATAR_ID_2` | Yes for workflow 07 | Presenter for content set 2 |

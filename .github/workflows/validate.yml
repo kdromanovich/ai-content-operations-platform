@@ -32,3 +32,6 @@ jobs:
 
       - name: Run repository tests
         run: python3 -m unittest discover -s tests -v
+
+      - name: Check publication evidence offline
+        run: node scripts/test-publication-status.mjs

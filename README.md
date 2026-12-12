@@ -6,6 +6,18 @@
 
 A system of seven connected n8n workflows for collecting source material, preparing content, coordinating editorial approval, publishing articles, and distributing text and video across multiple channels.
 
+## Replay a delayed publication
+
+Run `node scripts/test-publication-status.mjs --demo` with Node 22. The test runs the production finalizer against three channel sets, simulates a late YouTube response and replays the same event twice. No provider accounts are required.
+
+| Evidence | Job | Rendered files |
+| --- | --- | --- |
+| 12 distinct links and one pending submission | publishing | retained |
+| One matching provider response | published | eligible for cleanup |
+| Identical response replayed | published | no further transition |
+
+[Reconcile an exported job](docs/DATA_CONTRACTS.md#video-link-reconciliation-workflow-07) without re-rendering the video or sending posts. A permalink is evidence from the provider. Audience visibility still needs separate verification.
+
 ## Overview
 
 The platform covers the full content cycle:

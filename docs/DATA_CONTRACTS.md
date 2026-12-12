@@ -85,6 +85,24 @@ accepted → processing → generated → publishing → published
 accepted → skipped_duplicate
 ```
 
+## Video link reconciliation (workflow 07)
+
+The finalizer expects 5 + 4 + 4 destinations. A slot needs one matching row, a link on the expected platform and no reported error or unfinished status. The summary counts link evidence only. It does not verify remote availability. Media URLs alone are insufficient.
+
+Supabase receives the computed status and the per-slot `publication_results` list. Missing or ambiguous evidence leaves `publishing` with `needs_review` flags. Check provider dashboards before retrying. This change does not schedule retries or handle a branch that stops before the merge. Set `VK_GROUP_ID` and `VIDEO_REPORT_CHAT_IDS` before activation. Check provider status and permalink formats against your own responses. Unknown formats fail closed. Set a retention policy on the working directory for pending renders.
+
+### Reconcile late evidence
+
+Export one job with `post_id` and `publication_results` into a protected local file. Run `node scripts/reconcile-publications.mjs job.json` to list the remaining slots. A `poll` slot has a submission ID that can be checked with the provider. Save verified updates as an array such as the one below.
+
+```json
+[{"post_id":"test-1","branch":2,"platform":"youtube","submission_id":"remote-123","result":{"status":"published","publicUrl":"https://youtube.com/shorts/v2"}}]
+```
+
+Run `node scripts/reconcile-publications.mjs job.json events.json > proposal.json`. The command reuses the workflow finalizer and prints a proposed snapshot, the accepted changes and outstanding slots. It performs no writes to Supabase or the platforms. Check `changes` against the current database row and use a version check on `updated_at` before applying updates to shared data. Keep raw provider responses out of source control.
+
+The tool rejects unknown or conflicting IDs, ambiguous evidence and attempts to replace an existing link. A repeated identical confirmation has no additional effect. Explicit failures require review. A job that stops before the final merge needs operator recovery from the original execution.
+
 ## Configuration placeholders
 
 Values beginning with `YOUR_` or `SELECT_` are configuration markers. They are not real IDs and must be replaced before enabling external actions.
