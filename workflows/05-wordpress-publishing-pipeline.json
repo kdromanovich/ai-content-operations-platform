@@ -38,6 +38,11 @@
               "keyName": "id",
               "condition": "eq",
               "keyValue": "={{ $('Filter Ready Posts').item.json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "processing"
             }
           ]
         },
@@ -45,11 +50,7 @@
           "fieldValues": [
             {
               "fieldId": "status",
-              "fieldValue": "published"
-            },
-            {
-              "fieldId": "published_at",
-              "fieldValue": "={{ $now.toUTC().toISO() }}"
+              "fieldValue": "awaiting_publish"
             },
             {
               "fieldId": "external_id",
@@ -62,16 +63,13 @@
             {
               "fieldId": "media_urls",
               "fieldValue": "={{ [ $('Upload Image to WordPress').item.json.source_url ] }}"
-            },
-            {
-              "fieldId": "publication_url",
-              "fieldValue": "={{ $('Create Pending WordPress Post').item.json.link }}"
             }
           ]
-        }
+        },
+        "matchType": "allFilters"
       },
       "id": "9e932829-a4f6-52b9-a617-12ae521265e3",
-      "name": "Mark as Published",
+      "name": "Await WordPress Publication",
       "type": "n8n-nodes-base.supabase",
       "position": [
         -23296,
@@ -108,6 +106,11 @@
               "keyName": "id",
               "condition": "eq",
               "keyValue": "={{ $('Filter Ready Posts').item.json.id }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "processing"
             }
           ]
         },
@@ -119,10 +122,15 @@
             },
             {
               "fieldId": "error_message",
-              "fieldValue": "={{ $json.error || $json.message || \"Неизвестная ошибка\" }}"
+              "fieldValue": "WordPress attachment failed. Check the pending article before retrying."
+            },
+            {
+              "fieldId": "external_id",
+              "fieldValue": "={{ $('Create Pending WordPress Post').first().json.id }}"
             }
           ]
-        }
+        },
+        "matchType": "allFilters"
       },
       "id": "10004570-4e87-5ddd-81ce-e9cd19deaf1c",
       "name": "Mark as Failed",
@@ -163,7 +171,7 @@
             },
             {
               "fieldId": "status",
-              "fieldValue": "succes"
+              "fieldValue": "awaiting_publish"
             }
           ]
         }
@@ -175,7 +183,7 @@
         256
       ],
       "id": "ef923839-3e73-5aae-85d6-d2c8373cf46d",
-      "name": "Log Successful WordPress Publication"
+      "name": "Log Pending WordPress Review"
     },
     {
       "parameters": {
@@ -377,7 +385,8 @@
       "position": [
         -26416,
         320
-      ]
+      ],
+      "retryOnFail": false
     },
     {
       "parameters": {
@@ -449,7 +458,7 @@
         "tableId": "publications",
         "limit": 1,
         "filterType": "string",
-        "filterString": "status=in.(pending,scheduled)&order=created_at.desc&limit=1"
+        "filterString": "approved_by=not.is.null&draft_revision=not.is.null&or=(status.eq.pending,and(status.eq.scheduled,scheduled_at.lte.now))&order=scheduled_at.asc.nullsfirst,id.asc"
       },
       "id": "df88fe82-1d4c-5431-9320-4ef175f618a1",
       "name": "Get Posts to Publish",
@@ -462,7 +471,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const nowMoscow = $now.setZone('Europe/Moscow');\nconst fiveMinutesAgo = nowMoscow.minus({ minutes: 5 });\nconst items = $input.all();\nconst seenIds = new Set();\nconst postsToPublish = items.filter(item => {\n  const post = item.json;\n  if (seenIds.has(post.id)) return false;\n  let isReady = false;\n  if (post.status === 'pending') {\n    isReady = true;\n  } else if (post.status === 'scheduled' && post.scheduled_at) {\n    const scheduledMoscow = DateTime.fromISO(post.scheduled_at, { zone: 'utc' }).setZone('Europe/Moscow');\n    isReady = scheduledMoscow <= nowMoscow && scheduledMoscow >= fiveMinutesAgo;\n  }\n  if (isReady) {\n    seenIds.add(post.id);\n    return true;\n  }\n  return false;\n});\nreturn postsToPublish;"
+        "jsCode": "const now = $now.toMillis();\nconst due = $input.all().filter(({json:p}) =>\n   Number.isSafeInteger(p.id) && p.id > 0 &&\n   (p.status === 'pending' || (p.status === 'scheduled' && typeof p.scheduled_at === 'string' &&\n       /(?:Z|[+-]\\d\\d:\\d\\d)$/.test(p.scheduled_at) && Date.parse(p.scheduled_at) <= now)));\nconst ts = p => Date.parse(p.scheduled_at || p.created_at) || 0;\ndue.sort((a,b)=>ts(a.json)-ts(b.json) || a.json.id-b.json.id);\nreturn due.slice(0,1);\n"
       },
       "id": "6d9745dc-7b85-58c5-a6b9-4f62e5f98202",
       "name": "Filter Ready Posts",
@@ -475,28 +484,24 @@
     },
     {
       "parameters": {
-        "operation": "update",
-        "tableId": "publications",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "id",
-              "condition": "eq",
-              "keyValue": "={{ $('Filter Ready Posts').item.json.id }}"
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_claim_publication' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_publication:$json.id} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
-          ]
-        },
-        "fieldsUi": {
-          "fieldValues": [
-            {
-              "fieldId": "created_at",
-              "fieldValue": "={{ new Date().toISOString() }}"
-            }
-          ]
+          }
         }
       },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         -28320,
         320
@@ -699,6 +704,19 @@
         -23824,
         320
       ]
+    },
+    {
+      "name": "Check Acquired Publication",
+      "id": "caa53291-0b21-5e3b-af52-19a73ba0b8f8",
+      "position": [
+        -28145,
+        220
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const row=$input.first()?.json;\nif (!row?.id) return [];\nif (row.id!==$('Filter Ready Posts').first().json.id || row.status!=='processing' || !row.content)\n  throw Error('Invalid publication claim');\nreturn [{json:row}];\n"
+      }
     }
   ],
   "connections": {
@@ -706,7 +724,7 @@
       "main": [
         [
           {
-            "node": "Mark as Published",
+            "node": "Await WordPress Publication",
             "type": "main",
             "index": 0
           }
@@ -720,22 +738,11 @@
         ]
       ]
     },
-    "Mark as Published": {
-      "main": [
-        [
-          {
-            "node": "Send Confirmation Message",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Send Confirmation Message": {
       "main": [
         [
           {
-            "node": "Log Successful WordPress Publication",
+            "node": "Log Pending WordPress Review",
             "type": "main",
             "index": 0
           }
@@ -900,7 +907,7 @@
       "main": [
         [
           {
-            "node": "Remove Hashtags",
+            "node": "Check Acquired Publication",
             "type": "main",
             "index": 0
           }
@@ -1011,6 +1018,28 @@
         [
           {
             "node": "Attach Featured Image in WordPress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Acquired Publication": {
+      "main": [
+        [
+          {
+            "node": "Remove Hashtags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Await WordPress Publication": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation Message",
             "type": "main",
             "index": 0
           }

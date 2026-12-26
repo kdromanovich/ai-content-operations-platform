@@ -18,10 +18,10 @@ EXPECTED = {
     "01-telegram-source-ingestion.json": (14, 14),
     "02-web-source-ingestion.json": (20, 22),
     "03-ai-topic-curation.json": (32, 35),
-    "04-telegram-editorial-assistant.json": (37, 37),
-    "05-wordpress-publishing-pipeline.json": (30, 29),
-    "06-multichannel-text-distribution.json": (43, 45),
-    "07-ai-video-production-distribution.json": (139, 154),
+    "04-telegram-editorial-assistant.json": (38, 38),
+    "05-wordpress-publishing-pipeline.json": (31, 30),
+    "06-multichannel-text-distribution.json": (56, 60),
+    "07-ai-video-production-distribution.json": (152, 167),
 }
 
 SECRET_PATTERNS = {
@@ -210,7 +210,7 @@ def main() -> int:
         for error in errors:
             print(f"- {error}")
         return 1
-    print("PASS: 7 workflows, 315 nodes, 336 edges")
+    print("PASS: 7 workflows, 343 nodes, 366 edges")
     print("PASS: topology, reachability, node references, inactive state, identifiers, URL hosts, and secret patterns")
     return 0
 

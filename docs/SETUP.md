@@ -51,7 +51,8 @@ Create the following instance/project variables:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `WORDPRESS_BASE_URL` | Yes for workflow 05 | WordPress origin only, for example `https://cms.example.com` |
+| `WORDPRESS_BASE_URL` | Workflows 05, 06 and 07 | WordPress origin only, for example `https://cms.example.com` |
+| `CONTENT_OPS_DB_URL` | Workflows 03, 04, 05, 06 and 07 | Trusted Supabase HTTPS origin for database functions, without a path. Keep it aligned with the credential. |
 | `CONTENT_OPS_WEBHOOK_SECRET` | Yes before publishing workflows 06/07 | Authenticates external WordPress webhooks |
 | `MAX_API_TOKEN` | Yes for the MAX branch in workflow 06 | MAX request authorization |
 | `VK_GROUP_ID` | Workflow 07 | Positive numeric community ID. The wall owner is its negative. |
@@ -79,16 +80,11 @@ Change the paths if they conflict with an existing instance. Keep both workflows
 Search the imported workflows for `YOUR_` and `SELECT_`.
 
 ```text
-YOUR_DZEN_CHANNEL
 YOUR_GOOGLE_DRIVE_FILE_ID
 YOUR_GOOGLE_DRIVE_FOLDER_ID
-YOUR_MAX_CHANNEL
 YOUR_MAX_CHAT_ID
 YOUR_PLATFORM_ACCOUNT_ID
-YOUR_SOURCE_CHANNEL
 YOUR_TELEGRAM_CHAT_ID
-YOUR_TELEGRAM_CHANNEL
-YOUR_VK_COMMUNITY
 YOUR_VK_OWNER_ID
 SELECT_WORKFLOW_03_ID
 SELECT_WORKFLOW_05_ID
@@ -102,12 +98,14 @@ Create or map the logical tables listed in [DATA_CONTRACTS.md](DATA_CONTRACTS.md
 
 At minimum, populate `system_settings` with the non-secret keys listed in the data-contract document. Keep API keys and webhook secrets outside this table.
 
+Apply [coordination.sql](../sql/coordination.sql) once in a compatible staging database, after checking the required columns and resolving existing duplicates. This adds the coordination layer only. [The SQL fixture](../tests/coordination.sql) creates a minimal schema for tests in an empty local database. It omits application fields that the rest of n8n needs.
+
+The script revokes public and default API execution grants. Give the trusted workflow role access to the required RPCs, their underlying tables and identity sequences. See [the access example](../sql/grants.example.sql). Configure row policies for your role. Keep the operator recovery functions outside the workflow role. Reload the REST schema cache after migrations. Ensure the public editor chat ID is stored as plain digits and matches the sender of a private conversation. Reissue approval buttons for any pre-migration drafts. Review existing in-flight publications separately.
+
 ## First run
 
-1. Keep every workflow unpublished/inactive.
-2. Configure one service at a time.
-3. Use the Manual Trigger branch and `sample-data/` fixtures.
-4. Replace publishing nodes with test accounts or disable them during dry runs.
-5. Confirm database state changes and error branches.
-6. Enable the webhook secret before exposing any webhook URL.
-7. Publish schedules only after duplicate and failure-path tests pass.
+1. Use `node scripts/run-cycle.mjs` for an offline exercise. The other scripts in the quick start also run without credentials.
+2. Import inactive into a sandbox. Replace all publishing and messaging nodes with controlled fixtures before any execution. Ordinary manual triggers in 01–05 can still make external calls.
+3. Workflows 06 and 07 suppress manual and test executions before provider calls. In an isolated integration environment, send a published event with a numeric WordPress ID and an exact-origin permalink. Both branches require an approved publication with a matching CMS ID. Workflow 06 also requires a same-origin thumbnail. Whichever webhook arrives second must agree with the first on title and permalink.
+4. Verify PostgreSQL privileges, matching IDs, replay handling and callback schemas with each destination. Configure data retention and redact raw webhook inputs in the execution history. Workflow code strips credentials from normalized data, but n8n can store the original request.
+5. Set an explicit budget and check the current provider contracts before any real generation or delivery. Nothing in the exported files provisions a production environment.

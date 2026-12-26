@@ -22,14 +22,20 @@ class WorkflowRepositoryTest(unittest.TestCase):
     def test_manifest_totals_match_workflows(self) -> None:
         manifest = json.loads((ROOT / "workflow-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(7, manifest["workflow_count"])
-        self.assertEqual(315, manifest["functional_node_count"])
-        self.assertEqual(336, manifest["connection_edge_count"])
-        self.assertEqual(315, sum(item["nodes"] for item in manifest["workflows"]))
-        self.assertEqual(336, sum(item["edges"] for item in manifest["workflows"]))
+        self.assertEqual(343, manifest["functional_node_count"])
+        self.assertEqual(366, manifest["connection_edge_count"])
+        self.assertEqual(343, sum(item["nodes"] for item in manifest["workflows"]))
+        self.assertEqual(366, sum(item["edges"] for item in manifest["workflows"]))
+
+    def test_manifest_covers_each_export(self):
+        entries = json.loads((ROOT / "workflow-manifest.json").read_text())["workflows"]
+        self.assertEqual(set(VALIDATOR.EXPECTED), {Path(row["file"]).name for row in entries})
+        for row in entries:
+            self.assertEqual(VALIDATOR.EXPECTED[Path(row["file"]).name], (row["nodes"], row["edges"]))
 
     def test_all_repository_json_is_valid(self) -> None:
-        json_files = sorted(ROOT.rglob("*.json"))
-        self.assertEqual(12, len(json_files))
+        json_files = [ROOT / "workflow-manifest.json", *sorted((ROOT / "workflows").glob("*.json")), *sorted((ROOT / "sample-data").glob("*.json"))]
+        self.assertTrue(json_files)
         for path in json_files:
             with self.subTest(path=path.relative_to(ROOT)):
                 json.loads(path.read_text(encoding="utf-8"))
@@ -41,8 +47,12 @@ class WorkflowRepositoryTest(unittest.TestCase):
         )
         markers = set(re.findall(r"\b(?:YOUR|SELECT)_[A-Z0-9_]+\b", workflow_text))
         setup = (ROOT / "docs" / "SETUP.md").read_text(encoding="utf-8")
-        self.assertEqual(13, len(markers))
-        self.assertEqual([], sorted(marker for marker in markers if marker not in setup))
+        self.assertTrue(markers)
+        documented = set(re.findall(r"(?m)^(?:YOUR|SELECT)_[A-Z0-9_]+$", setup))
+        self.assertSetEqual(markers, documented)
+        variables = set(re.findall(r"\$vars\.([A-Z0-9_]+)", workflow_text))
+        self.assertTrue(variables)
+        self.assertEqual([], sorted(key for key in variables if f"`{key}`" not in setup))
 
     def test_relative_markdown_links_resolve(self) -> None:
         missing: list[str] = []

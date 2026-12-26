@@ -1,13 +1,42 @@
 {
+  "description": "Synthetic positions after combining four RSS items and three stored articles.",
+  "rss_count": 4,
+  "supabase_count": 3,
   "posts": [
     {
-      "post_id": "sample-topic-001",
-      "category": "Finance",
-      "title": "Weekly cash-flow visibility",
-      "content": "A practical topic about identifying liquidity risk before payments become overdue.",
-      "external_url": "https://example.com/topics/sample-topic-001",
-      "why_recommended": "It gives a small-business owner a concrete management routine."
+      "idea_number": 1,
+      "post_id": 4,
+      "source_type": "rss"
+    },
+    {
+      "idea_number": 2,
+      "post_id": 5,
+      "source_type": "rss"
+    },
+    {
+      "idea_number": 3,
+      "post_id": 6,
+      "source_type": "rss"
+    },
+    {
+      "idea_number": 4,
+      "post_id": 7,
+      "source_type": "rss"
+    },
+    {
+      "idea_number": 5,
+      "post_id": 1,
+      "source_type": "supabase"
+    },
+    {
+      "idea_number": 6,
+      "post_id": 2,
+      "source_type": "supabase"
+    },
+    {
+      "idea_number": 7,
+      "post_id": 3,
+      "source_type": "supabase"
     }
   ]
 }
-

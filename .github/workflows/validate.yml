@@ -35,3 +35,27 @@ jobs:
 
       - name: Check publication evidence offline
         run: node scripts/test-publication-status.mjs
+
+      - name: Exercise Code nodes, late evidence and the full offline scenario
+        run: |
+          node scripts/sync-receipts.mjs
+          node --test tests/test-cycle.mjs
+          node scripts/run-cycle.mjs | diff -u docs/demo.txt -
+      - name: Start disposable PostgreSQL
+        run: |
+          docker run -d --name content-fixture -e POSTGRES_PASSWORD=fixture \
+            -p 127.0.0.1:5432:5432 postgres:17-alpine
+          for i in $(seq 1 30); do
+            docker exec content-fixture pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+      - name: Transaction and concurrent approval checks
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: fixture
+          CONTENT_TEST_DB: disposable
+        run: bash scripts/test-coordination.sh
+      - if: always()
+        run: docker rm -f content-fixture || true

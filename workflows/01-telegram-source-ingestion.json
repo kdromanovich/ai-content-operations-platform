@@ -67,14 +67,12 @@
     },
     {
       "parameters": {
-        "options": {
-          "reset": true
-        }
+        "jsCode": "const cursor = $input.first().json;\nconst channel = String(cursor.channel_name || '').trim();\nif (!/^[A-Za-z0-9_]{3,64}$/.test(channel)) throw Error('Invalid channel');\nconst {iteration, max_iterations, total_posts_collected, oldest_post_id} = cursor;\nif (![iteration,max_iterations,total_posts_collected].every(Number.isSafeInteger) ||\n    iteration < 0 || total_posts_collected < 0 || iteration >= max_iterations ||\n    max_iterations > 100 || (iteration && !/^[1-9][0-9]*$/.test(oldest_post_id)))\n  throw Error('Invalid ingestion cursor');\nreturn [{json:{...cursor, channel_name:channel}}];\n"
       },
       "id": "a387b82f-e7e3-5c8c-aa37-4d2006f29935",
       "name": "Loop Until All Posts",
-      "type": "n8n-nodes-base.splitInBatches",
-      "typeVersion": 3,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         -96,
         528
@@ -122,7 +120,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const posts = [];\nconst inputPosts = $input.first().json.posts;\n\nfor (const html of inputPosts) {\n  let postId = null;\n  // Ищем ID поста\n  const footerMatch = html.match(/t\\.me\\/[^\\/]+\\/(\\d+)/);\n  if (footerMatch) postId = footerMatch[1];\n  \n  if (!postId) continue;\n\n  // --- 1. ТЕКСТ (MARKDOWN) ---\n  const textMatch = html.match(/<div class=\"tgme_widget_message_text[^>]*>([\\s\\S]*?)<\\/div>/);\n  let rawHtml = textMatch ? textMatch[1] : '';\n  \n  let text = rawHtml\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<b>(.*?)<\\/b>/gi, '**$1**')\n    .replace(/<strong>(.*?)<\\/strong>/gi, '**$1**')\n    .replace(/<i>(.*?)<\\/i>/gi, '_$1_')\n    .replace(/<em>(.*?)<\\/em>/gi, '_$1_')\n    .replace(/<a href=\"([^\"]+)\".*?>(.*?)<\\/a>/gi, '[$2]($1)')\n    .replace(/&quot;/g, '\"')\n    .replace(/&amp;/g, '&')\n    .replace(/&nbsp;/g, ' ')\n    .replace(/<[^>]+>/g, '') // Убираем остальные теги\n    .trim();\n  \n  // Заголовок\n  let title = '';\n  if (text.length > 0) {\n    title = text.length <= 100 ? text : text.substring(0, 100) + '...';\n  }\n  \n  // Дата\n  const dateMatch = html.match(/<time datetime=\"([^\"]+)\"/);\n  let publishedAt = dateMatch ? dateMatch[1] : null;\n  \n  // --- 2. ПРОСМОТРЫ ---\n  let views = 0;\n  // Ищем внутри тега views или просто класс\n  const viewsMatch = html.match(/<span class=\"tgme_widget_message_views\"[^>]*>([\\s\\S]*?)<\\/span>/);\n  if (viewsMatch) {\n    const rawViews = viewsMatch[1].replace(/<[^>]+>/g, '').trim(); // Чистим от тегов внутри\n    if (rawViews.includes('K')) views = Math.round(parseFloat(rawViews.replace('K', '').replace(',', '.')) * 1000);\n    else if (rawViews.includes('M')) views = Math.round(parseFloat(rawViews.replace('M', '').replace(',', '.')) * 1000000);\n    else views = parseInt(rawViews.replace(/[^\\d]/g, '')) || 0;\n  }\n  \n  // --- 3. РЕАКЦИИ ---\n  let totalReactions = 0;\n  // Ищем все блоки реакций\n  const reactionSpans = html.matchAll(/<span class=\"tgme_reaction[^\"]*\">([\\s\\S]*?)<\\/span>/g);\n  \n  for (const match of reactionSpans) {\n    const content = match[1]; // Внутренности реакции\n    let count = 0;\n    \n    // Пытаемся найти число внутри (любое число, возможно с K/M)\n    // Игнорируем html теги, берем только текст\n    const cleanText = content.replace(/<[^>]+>/g, '').trim();\n    const numberMatch = cleanText.match(/([\\d.,]+[KM]?)$/); // Ищем число в конце строки\n    \n    if (numberMatch) {\n       const s = numberMatch[1];\n       if (s.includes('K')) count = Math.round(parseFloat(s.replace('K','').replace(',','.')) * 1000);\n       else if (s.includes('M')) count = Math.round(parseFloat(s.replace('M','').replace(',','.')) * 1000000);\n       else count = parseInt(s.replace(/[^\\d]/g, '')) || 0;\n    }\n    totalReactions += count;\n  }\n\n  // --- 4. КАРТИНКИ ---\n  const images = [];\n  const imageMatches = html.matchAll(/background-image:\\s*url\\(['\"]([^'\"]+)['\"]\\)/g);\n  for (const match of imageMatches) {\n    const url = match[1];\n    if (url.includes('telesco.pe') && !url.includes('telegram.org')) {\n      images.push(url);\n    }\n  }\n\n  // --- 5. РАСЧЕТ ER ---\n  let er = 0;\n  if (views > 0) {\n    er = (totalReactions / views) * 100;\n    er = Math.round(er * 100) / 100;\n  }\n  \n  posts.push({\n    post_id: postId,\n    title: title,\n    text: text,\n    published_at: publishedAt,\n    views: views,\n    images: images,\n    total_reactions: totalReactions,\n    er: er\n  });\n}\n\n// Дедупликация\nconst uniquePostsMap = new Map();\nfor (const post of posts) {\n  if (!uniquePostsMap.has(post.post_id)) {\n    uniquePostsMap.set(post.post_id, post);\n  }\n}\nconst uniquePosts = Array.from(uniquePostsMap.values());\n\nreturn [{\n  json: {\n    posts: uniquePosts,\n    channel_name: $('Set Initial Variables').item.json.channel_name\n  }\n}];"
+        "jsCode": "const posts = [];\nconst cursor = $('Loop Until All Posts').first(0, $runIndex).json;\nconst inputPosts = $input.first().json.posts ?? [];\nif (!Array.isArray(inputPosts)) throw Error('Expected a list of post fragments');\n\nfor (const html of inputPosts) {\n  let postId = null;\n  // Ищем ID поста\n  const footerMatch = html.match(/t\\.me\\/[^\\/]+\\/(\\d+)/);\n  if (footerMatch) postId = footerMatch[1];\n  \n  if (!postId || !Number.isSafeInteger(Number(postId)) || Number(postId) <= 0 || (cursor.oldest_post_id && Number(postId) >= Number(cursor.oldest_post_id))) continue;\n\n  // --- 1. ТЕКСТ (MARKDOWN) ---\n  const textMatch = html.match(/<div class=\"tgme_widget_message_text[^>]*>([\\s\\S]*?)<\\/div>/);\n  let rawHtml = textMatch ? textMatch[1] : '';\n  \n  let text = rawHtml\n    .replace(/<br\\s*\\/?>/gi, '\\n')\n    .replace(/<b>(.*?)<\\/b>/gi, '**$1**')\n    .replace(/<strong>(.*?)<\\/strong>/gi, '**$1**')\n    .replace(/<i>(.*?)<\\/i>/gi, '_$1_')\n    .replace(/<em>(.*?)<\\/em>/gi, '_$1_')\n    .replace(/<a href=\"([^\"]+)\".*?>(.*?)<\\/a>/gi, '[$2]($1)')\n    .replace(/&quot;/g, '\"')\n    .replace(/&amp;/g, '&')\n    .replace(/&nbsp;/g, ' ')\n    .replace(/<[^>]+>/g, '') // Убираем остальные теги\n    .trim();\n  \n  // Заголовок\n  let title = '';\n  if (text.length > 0) {\n    title = text.length <= 100 ? text : text.substring(0, 100) + '...';\n  }\n  \n  // Дата\n  const dateMatch = html.match(/<time datetime=\"([^\"]+)\"/);\n  let publishedAt = dateMatch ? dateMatch[1] : null;\n  \n  // --- 2. ПРОСМОТРЫ ---\n  let views = 0;\n  // Ищем внутри тега views или просто класс\n  const viewsMatch = html.match(/<span class=\"tgme_widget_message_views\"[^>]*>([\\s\\S]*?)<\\/span>/);\n  if (viewsMatch) {\n    const rawViews = viewsMatch[1].replace(/<[^>]+>/g, '').trim(); // Чистим от тегов внутри\n    if (rawViews.includes('K')) views = Math.round(parseFloat(rawViews.replace('K', '').replace(',', '.')) * 1000);\n    else if (rawViews.includes('M')) views = Math.round(parseFloat(rawViews.replace('M', '').replace(',', '.')) * 1000000);\n    else views = parseInt(rawViews.replace(/[^\\d]/g, '')) || 0;\n  }\n  \n  // --- 3. РЕАКЦИИ ---\n  let totalReactions = 0;\n  // Ищем все блоки реакций\n  const reactionSpans = html.matchAll(/<span class=\"tgme_reaction[^\"]*\">([\\s\\S]*?)<\\/span>/g);\n  \n  for (const match of reactionSpans) {\n    const content = match[1]; // Внутренности реакции\n    let count = 0;\n    \n    // Пытаемся найти число внутри (любое число, возможно с K/M)\n    // Игнорируем html теги, берем только текст\n    const cleanText = content.replace(/<[^>]+>/g, '').trim();\n    const numberMatch = cleanText.match(/([\\d.,]+[KM]?)$/); // Ищем число в конце строки\n    \n    if (numberMatch) {\n       const s = numberMatch[1];\n       if (s.includes('K')) count = Math.round(parseFloat(s.replace('K','').replace(',','.')) * 1000);\n       else if (s.includes('M')) count = Math.round(parseFloat(s.replace('M','').replace(',','.')) * 1000000);\n       else count = parseInt(s.replace(/[^\\d]/g, '')) || 0;\n    }\n    totalReactions += count;\n  }\n\n  // --- 4. КАРТИНКИ ---\n  const images = [];\n  const imageMatches = html.matchAll(/background-image:\\s*url\\(['\"]([^'\"]+)['\"]\\)/g);\n  for (const match of imageMatches) {\n    const url = match[1];\n    if (url.includes('telesco.pe') && !url.includes('telegram.org')) {\n      images.push(url);\n    }\n  }\n\n  // --- 5. РАСЧЕТ ER ---\n  let er = 0;\n  if (views > 0) {\n    er = (totalReactions / views) * 100;\n    er = Math.round(er * 100) / 100;\n  }\n  \n  posts.push({\n    post_id: postId,\n    title: title,\n    text: text,\n    published_at: publishedAt,\n    views: views,\n    images: images,\n    total_reactions: totalReactions,\n    er: er\n  });\n}\n\n// Дедупликация\nconst uniquePostsMap = new Map();\nfor (const post of posts) {\n  if (!uniquePostsMap.has(post.post_id)) {\n    uniquePostsMap.set(post.post_id, post);\n  }\n}\nconst uniquePosts = Array.from(uniquePostsMap.values());\n\nreturn [{\n  json: {\n    ...cursor, posts: uniquePosts\n  }\n}];\n"
       },
       "id": "2b80680c-616f-56b9-8f69-5401bc5a2243",
       "name": "Parse Posts",
@@ -136,7 +134,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Set Initial Variables').item.json.supabase_url }}/rest/v1/knowledge_base",
+        "url": "={{ $('Set Initial Variables').item.json.supabase_url }}/rest/v1/knowledge_base?on_conflict=platform,external_url",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
         "sendHeaders": true,
@@ -150,7 +148,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{\n  $json.posts.map(post => ({\n    \"platform\": \"telegram\",\n    \"content\": post.text,\n    \"media_urls\": post.images,\n    \"external_id\": post.post_id.toString(),\n    \"external_url\": `https://t.me/s/${$('Set Initial Variables').item.json.channel_name}/${post.post_id}`,\n    \"views_count\": post.views,\n    \"likes_count\": post.total_reactions,\n    \"er\": post.er,\n    \"published_at\": post.published_at,\n    \"parsed_at\": $now\n  }))\n}}",
+        "jsonBody": "={{\n  $json.posts.map(post => ({\n    \"platform\": \"telegram\",\n    \"content\": post.text,\n    \"media_urls\": post.images,\n    \"external_id\": post.post_id.toString(),\n    \"external_url\": `https://t.me/s/${$json.channel_name}/${post.post_id}`,\n    \"views_count\": post.views,\n    \"likes_count\": post.total_reactions,\n    \"er\": post.er,\n    \"published_at\": post.published_at,\n    \"parsed_at\": $now\n  }))\n}}",
         "options": {}
       },
       "id": "12c5ecd8-de96-565c-a056-19a6504b7cde",
@@ -160,7 +158,8 @@
       "position": [
         1216,
         544
-      ]
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -279,7 +278,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const posts = $('Parse Posts').item.json.posts;\n\n// Получаем переменные из Set Initial Variables\nconst channelName = $('Set Initial Variables').item.json.channel_name;\nconst currentIteration = $('Set Initial Variables').item.json.iteration || 0;\nconst maxIterations = $('Set Initial Variables').item.json.max_iterations || 50;\nconst previousTotal = $('Set Initial Variables').item.json.total_posts_collected || 0;\n\n// Если постов нет - возвращаем метаданные с флагом остановки\nif (!posts || posts.length === 0) {\n  return [{\n    json: {\n      channel_name: channelName,\n      oldest_post_id: \"\",\n      iteration: currentIteration + 1,\n      max_iterations: maxIterations,\n      total_posts_collected: previousTotal,\n      posts_in_batch: 0,\n      continue_loop: false,\n      message: \"No posts found - stopping loop\"\n    }\n  }];\n}\n\n// Сортируем посты по post_id (числовая сортировка)\nconst sortedPosts = posts.sort((a, b) => {\n  const idA = parseInt(a.post_id);\n  const idB = parseInt(b.post_id);\n  return idA - idB;\n});\n\n// Берём ID самого старого (первого) поста\nconst oldestPostId = sortedPosts[0].post_id;\nconst postsCount = posts.length;\nconst newTotal = previousTotal + postsCount;\n\n// Решаем продолжать ли цикл\nconst continueLoop = postsCount >= 5 && currentIteration < maxIterations;\n\n// Возвращаем метаданные для управления циклом\nreturn [{\n  json: {\n    channel_name: channelName,\n    oldest_post_id: oldestPostId,\n    iteration: currentIteration + 1,\n    max_iterations: maxIterations,\n    total_posts_collected: newTotal,\n    posts_in_batch: postsCount,\n    continue_loop: continueLoop,\n    message: `Iteration ${currentIteration + 1}: Collected ${postsCount} posts. Total: ${newTotal}. ${continueLoop ? 'Continuing...' : 'Stopping.'}`\n  }\n}];"
+        "jsCode": "const page = $('Parse Posts').first(0,$runIndex).json;\nconst ids = [...new Set(page.posts.map(p => Number(p.post_id)))];\nif (ids.some(x => !Number.isSafeInteger(x) || x <= 0)) throw Error('Invalid source ID');\nconst count = ids.length;\nconst cursor = count ? Math.min(...ids) : null;\nconst advanced = count > 0 && (!page.oldest_post_id || cursor < Number(page.oldest_post_id));\nconst total = page.total_posts_collected + (advanced ? count : 0);\nconst iteration = page.iteration + 1;\nconst reason = !advanced ? 'empty_or_repeated_page' : iteration >= page.max_iterations ? 'page_limit' : '';\nreturn [{json:{\n  channel_name: page.channel_name, iteration, max_iterations: page.max_iterations,\n  oldest_post_id: advanced ? String(cursor) : page.oldest_post_id,\n  total_posts_collected: total, posts_in_batch: count,\n  continue_loop: !reason, reason,\n  message: `Page ` + iteration + ', collected ' + total + (reason ? ', stopped at ' + reason : '')\n}}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -359,13 +358,6 @@
       "main": [
         [
           {
-            "node": "Update Variables",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
             "node": "Wait Before Next Telegram Page",
             "type": "main",
             "index": 0
@@ -421,7 +413,7 @@
       "main": [
         [
           {
-            "node": "Loop Until All Posts",
+            "node": "Update Variables",
             "type": "main",
             "index": 0
           }
@@ -473,6 +465,17 @@
         [
           {
             "node": "Telegram: Fetch Source Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Variables": {
+      "main": [
+        [
+          {
+            "node": "Loop Until All Posts",
             "type": "main",
             "index": 0
           }

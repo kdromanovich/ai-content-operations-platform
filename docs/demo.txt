@@ -1,0 +1,10 @@
+Offline exercise / synthetic provider responses / no network
+01  Source archive     3 posts, 3 pages. Stop on repeated cursor.
+02  Website            4 input records, 3 unique writes prepared.
+03  Topic selection    4 RSS + 3 database. Choose generate_post:1.
+04  Editorial          Editor chose draft 1, revision 2.
+05  WordPress          Overdue job 1 selected. Pending article cannot fan out.
+06  Text delivery      WordPress publish accepted. Telegram confirmed, duplicate stopped.
+07  Video receipts     12/13 publishing. Waiting for YouTube-2.
+    Late response      13/13 published. Two deliveries, 1 change.
+    Evidence           13 links received. Audience access unverified.

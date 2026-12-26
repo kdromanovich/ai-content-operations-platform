@@ -111,9 +111,9 @@
       "parameters": {
         "operation": "getAll",
         "tableId": "source_content",
-        "limit": 150,
+        "limit": 100,
         "filterType": "string",
-        "filterString": "=category=neq.tax&published_at=gte.{{$now.minus({days: 21}).toFormat('yyyy-MM-dd HH:mm:ss')}}&order=published_at.desc&limit=100"
+        "filterString": "=category=neq.tax&published_at=gte.{{$now.minus({days: 21}).toFormat('yyyy-MM-dd HH:mm:ss')}}&order=published_at.desc,id.desc"
       },
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
@@ -218,7 +218,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const response = $input.first().json;\nlet content = response.output || response.text || response.message?.content || response.data || '';\nif (typeof content !== 'string') content = JSON.stringify(content);\ncontent = content.replace(/```json/gi, '').replace(/```/g, '').trim();\n\nlet parsed;\nconst objectMatch = content.match(/\\{[\\s\\S]*\\}/);\nconst arrayMatch = content.match(/\\[[\\s\\S]*\\]/);\ntry {\n  if (objectMatch) parsed = JSON.parse(objectMatch[0]);\n  else if (arrayMatch) parsed = { posts: JSON.parse(arrayMatch[0]) };\n  else throw new Error('JSON не найден');\n} catch (e) {\n  throw new Error('Не удалось распарсить ответ AI Supabase: ' + content.slice(0, 1000) + '\\n' + e.message);\n}\nif (Array.isArray(parsed)) parsed = { posts: parsed };\nif (!Array.isArray(parsed.posts)) throw new Error('В ответе AI Supabase нет массива posts');\n\nconst posts = parsed.posts.slice(0, 3).map((post, index) => {\n  const postId = Number(post.post_id || post.id || post.source_content_id);\n  if (!postId) throw new Error(`Supabase идея ${index + 1}: нет post_id`);\n  return {\n    post_id: postId,\n    source_type: 'supabase',\n    source_name: post.source_name || 'Supabase',\n    category: post.category || 'Экономика',\n    title: post.title || `Идея ${index + 1}`,\n    content: post.content || post.description || post.summary || '',\n    views_count: Number(post.views_count || 0),\n    likes_count: Number(post.likes_count || 0),\n    importance_score: Number(post.importance_score || 0),\n    published_at: post.published_at || null,\n    external_url: post.external_url || post.source_url || '',\n    why_recommended: post.why_recommended || 'Полезно для предпринимателя'\n  };\n});\n\nreturn [{ json: {\n  source_type: 'supabase',\n  chat_id: String($('Prepare Curation Inputs').first().json.chat_id || ''),\n  posts\n} }];"
+        "jsCode": "const response = $input.first().json;\nlet raw = response.output ?? response.text ?? response.message?.content ?? response.data;\nif (typeof raw === 'string') {\n  try { raw = JSON.parse(raw.trim().replace(/^```(?:json)?\\s*/i,'').replace(/\\s*```$/,'')); }\n  catch { throw Error('Invalid database topic selection JSON'); }\n}\nconst list = Array.isArray(raw) ? raw : raw?.posts;\nif (!Array.isArray(list) || list.length !== 3) throw Error('Expected exactly three database topics');\nconst source = $('Filter Used Posts').first().json.new_posts;\nconst used = new Set();\nconst posts = list.map(choice => {\n  const key = choice?.post_id ?? choice?.id ?? choice?.source_content_id;\n  const id = Number(key);\n  if (!['string','number'].includes(typeof key) || !/^[1-9]\\d*$/.test(String(key)) ||\n      !Number.isSafeInteger(id) || used.has(id)) throw Error('Invalid or repeated topic ID');\n  const matches = source.filter(p => Number(p.id) === id);\n  if (matches.length !== 1) throw Error('Topic outside candidate set');\n  used.add(id);\n  const row = matches[0];\n  return {post_id:id, source_type:'supabase', source_name:row.source_name || 'Supabase',\n    category:row.category || 'economy',title:row.title, content:row.content,\n    published_at:row.published_at || null, external_url:row.external_url || '',\n    views_count:Number(row.views_count || 0), likes_count:Number(row.likes_count || 0),\n    importance_score:Number(row.importance_score || 0),\n    why_recommended:String(choice.why_recommended || '').slice(0,500)};\n});\nreturn [{json:{source_type:'supabase',chat_id:String($('Prepare Curation Inputs').first().json.chat_id || ''),posts}}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -453,29 +453,17 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Prepare Settings').first().json.supabase_url }}/rest/v1/source_content",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_store_rss' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
-            {
-              "name": "Prefer",
-              "value": "return=representation"
-            }
-          ]
-        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ $json.insert_body }}",
+        "jsonBody": "={{ {p_rows:JSON.parse($json.insert_body)} }}",
         "options": {
-          "response": {
-            "response": {
-              "responseFormat": "json"
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
           }
         }
@@ -491,7 +479,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const selected = $('Parse 4 RSS Topics').first().json.posts || [];\nconst rawItems = $input.all().map(i => i.json);\nconst inserted = [];\n\nfunction collect(value) {\n  if (!value) return;\n  if (Array.isArray(value)) { value.forEach(collect); return; }\n  if (Array.isArray(value.body)) { value.body.forEach(collect); return; }\n  if (Array.isArray(value.data)) { value.data.forEach(collect); return; }\n  if (value.id) inserted.push(value);\n}\nrawItems.forEach(collect);\n\nconst byUrl = new Map(inserted.map(row => [String(row.external_url || ''), row]));\nconst posts = selected.map((item, index) => {\n  const row = byUrl.get(String(item.external_url)) || inserted[index];\n  const id = Number(row?.id);\n  if (!id) throw new Error(`RSS идея ${index + 1} не получила id из source_content`);\n  return {\n    post_id: id,\n    source_type: 'rss',\n    source_name: item.source_name || 'RSS',\n    category: item.category || 'economy',\n    title: item.title,\n    content: item.content || item.full || '',\n    why_recommended: item.content || 'Свежая новость для предпринимателя',\n    published_at: item.published_at || row?.published_at || null,\n    external_url: item.external_url,\n    views_count: 0,\n    likes_count: 0,\n    importance_score: 0\n  };\n});\n\nreturn [{ json: {\n  source_type: 'rss',\n  chat_id: String($('Prepare Curation Inputs').first().json.chat_id || ''),\n  posts\n} }];"
+        "jsCode": "const selected = $('Parse 4 RSS Topics').first().json.posts || [];\nconst rawItems = $input.all().map(i => i.json);\nconst inserted = [];\n\nfunction collect(value) {\n  if (!value) return;\n  if (Array.isArray(value)) { value.forEach(collect); return; }\n  if (Array.isArray(value.body)) { value.body.forEach(collect); return; }\n  if (Array.isArray(value.data)) { value.data.forEach(collect); return; }\n  if (value.id) inserted.push(value);\n}\nrawItems.forEach(collect);\n\nif (inserted.length !== 4 || new Set(inserted.map(row => row.external_url)).size !== 4)\n  throw Error('Incomplete or duplicate RSS storage response');\nconst byUrl = new Map(inserted.map(row => [String(row.external_url || ''), row]));\nconst posts = selected.map((item, index) => {\n  const row = byUrl.get(String(item.external_url));\n  const id = row?.id;\n  if (!Number.isSafeInteger(id) || id < 1) throw new Error(`RSS идея ${index + 1} не получила id из source_content`);\n  return {\n    post_id: id,\n    source_type: 'rss',\n    source_name: item.source_name || 'RSS',\n    category: item.category || 'economy',\n    title: item.title,\n    content: item.content || item.full || '',\n    why_recommended: item.content || 'Свежая новость для предпринимателя',\n    published_at: item.published_at || row?.published_at || null,\n    external_url: item.external_url,\n    views_count: 0,\n    likes_count: 0,\n    importance_score: 0\n  };\n});\n\nreturn [{ json: {\n  source_type: 'rss',\n  chat_id: String($('Prepare Curation Inputs').first().json.chat_id || ''),\n  posts\n} }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -515,7 +503,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const inputs = $input.all().map(i => i.json);\nconst rssBlock = inputs.find(x => x.source_type === 'rss') || {};\nconst supabaseBlock = inputs.find(x => x.source_type === 'supabase') || {};\n\nconst rss = Array.isArray(rssBlock.posts) ? rssBlock.posts.slice(0, 4) : [];\nconst supabase = Array.isArray(supabaseBlock.posts) ? supabaseBlock.posts.slice(0, 3) : [];\nconst posts = [...rss, ...supabase].map((post, index) => ({ ...post, idea_number: index + 1 }));\n\nif (rss.length !== 4) throw new Error(`Ожидалось 4 RSS-идеи, получено ${rss.length}`);\nif (supabase.length === 0) throw new Error('Supabase не вернул ни одной идеи');\n\nreturn [{ json: {\n  chat_id: String(supabaseBlock.chat_id || rssBlock.chat_id || $('Prepare Curation Inputs').first().json.chat_id || ''),\n  posts,\n  rss_count: rss.length,\n  supabase_count: supabase.length\n} }];"
+        "jsCode": "const packets = $input.all().map(i=>i.json);\nconst database = packets.find(p=>p.source_type==='supabase');\nconst rss = packets.find(p=>p.source_type==='rss');\nif (packets.length!==2 || !Array.isArray(database?.posts) || database.posts.length!==3 ||\n    !Array.isArray(rss?.posts) || rss.posts.length!==4)\n  throw Error('Digest requires four RSS and three database topics');\nif (String(rss.chat_id)!==String(database.chat_id)) throw Error('Mismatched digest recipients');\nconst posts = [...rss.posts,...database.posts].map((p,i)=>({...p,idea_number:i+1}));\nif (posts.some(p=>!Number.isSafeInteger(p.post_id)||p.post_id<1) ||\n    new Set(posts.map(p=>p.post_id)).size!==7) throw Error('Digest contains invalid or duplicate IDs');\nconst urls = posts.map(p=>p.external_url).filter(Boolean);\nif (new Set(urls).size!==urls.length) throw Error('Repeated source in digest');\nreturn [{json:{chat_id:database.chat_id,posts,rss_count:4,supabase_count:3}}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -572,7 +560,7 @@
       ],
       "id": "ce26ea81-a427-57de-902c-e14a5c4358fe",
       "name": "Mark 7 Topics as Used",
-      "onError": "continueRegularOutput"
+      "alwaysOutputData": true
     },
     {
       "parameters": {

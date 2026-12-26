@@ -230,7 +230,8 @@
         4784
       ],
       "id": "2e9155a4-566b-5982-8187-2dc861c4ff56",
-      "name": "Wait Between Sources"
+      "name": "Wait Between Sources",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -301,7 +302,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const clean = (v, fallback = '') => {\n  if (v === null || v === undefined) return fallback;\n  return String(v)\n    .replace(/\\u0000/g, '')\n    .replace(/[\\u0001-\\u001f\u007f]/g, ' ')\n    .trim();\n};\n\nconst body = {\n  source_id: Number($json.source_id),\n  platform: clean($json.platform, 'website'),\n  title: clean($json.title, 'Без названия'),\n  content: clean($json.text || $json.content, 'Без текста'),\n  external_id: Number($json.post_id),\n  external_url: clean($json.external_url),\n  views_count: Number($json.views || 0),\n  likes_count: Number($json.total_reactions || 0),\n  published_at: $json.published_at || null,\n  parsed_at: new Date().toISOString(),\n  metrics_updated_at: new Date().toISOString(),\n  er: Number($json.er || 0),\n  reach_rate: Number($json.reach_rate || 0),\n  category: clean($json.category, 'theme'),\n  matched_theme_id: $json.matched_theme_id ? Number($json.matched_theme_id) : null,\n  matched_keywords: Array.isArray($json.matched_keywords) ? $json.matched_keywords : [],\n  relevance_score: Number($json.relevance_score || 0),\n  is_theme_relevant: $json.is_theme_relevant !== false\n};\n\nreturn [{\n  json: {\n    ...$json,\n    insert_body: JSON.stringify(body)\n  }\n}];"
+        "jsCode": "const clean = (v, fallback = '') => {\n  if (v === null || v === undefined) return fallback;\n  return String(v)\n    .replace(/\\u0000/g, '')\n    .replace(/[\\u0001-\\u001f]/g, ' ')\n    .trim();\n};\n\n\nconst seen = new Map();\nconst output = [];\nconst timestamp = new Date().toISOString();\nconst readId = v => {\n  if (!['string','number'].includes(typeof v) || !/^[1-9]\\d*$/.test(String(v)) ||\n      !Number.isSafeInteger(Number(v))) throw Error('Invalid source key');\n  return Number(v);\n};\nfor (const [index, item] of $input.all().entries()) {\n const entry = item.json;\n const key = readId(entry.source_id) + ':' + readId(entry.post_id);\n const body = {\n   source_id: readId(entry.source_id), platform:clean(entry.platform,'website'),\n   title:clean(entry.title), content:clean(entry.text || entry.content),\n   external_id:readId(entry.post_id), external_url:clean(entry.external_url),\n   views_count:Number(entry.views || 0), likes_count:Number(entry.total_reactions || 0),\n   published_at:entry.published_at || null, parsed_at:timestamp, metrics_updated_at:timestamp,\n   er:Number(entry.er || 0), reach_rate:Number(entry.reach_rate || 0),\n   category:clean(entry.category,'theme'), matched_theme_id:entry.matched_theme_id ? readId(entry.matched_theme_id) : null,\n   matched_keywords:Array.isArray(entry.matched_keywords) ? entry.matched_keywords : [],\n   relevance_score:Number(entry.relevance_score || 0), is_theme_relevant:entry.is_theme_relevant !== false\n };\n if (!body.content && !body.title) throw Error('Missing source content');\n if (![body.views_count,body.likes_count,body.er,body.reach_rate,body.relevance_score].every(Number.isFinite))\n   throw Error('Invalid metrics');\n const encoded = JSON.stringify(body);\n if (seen.has(key)) {\n   if (seen.get(key) !== encoded) throw Error('Conflicting data for one source key');\n   continue;\n }\n seen.set(key,encoded);\n output.push({pairedItem:{item:index},json:{...entry,insert_body:encoded}});\n}\nreturn output;\n"
       },
       "id": "e129af7a-f1a3-5cf9-8b15-48bbb4872418",
       "name": "Build Supabase RPC Body",
@@ -343,11 +344,12 @@
         4640
       ],
       "id": "fa8a6c4f-14e3-55c0-aef1-320ad51c7439",
-      "name": "Store Posts via Database RPC"
+      "name": "Store Posts via Database RPC",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "const posts = Array.isArray($json.posts) ? $json.posts : [];\n\nif (posts.length === 0) {\n  return [];\n}\n\nreturn posts.map(post => ({\n  json: {\n    source_id: Number($json.source_id),\n    platform: post.platform || 'website',\n    post_id: Number(post.post_id),\n    external_url: post.external_url,\n    text: post.text || post.content || '',\n    title: post.title || 'Без названия',\n    published_at: post.published_at || null,\n    views: Number(post.views || 0),\n    images: Array.isArray(post.images) ? post.images : [],\n    total_reactions: Number(post.total_reactions || 0),\n    er: Number(post.er || 0),\n    reach_rate: Number(post.reach_rate || 0),\n    category: post.category || 'theme',\n    matched_theme_id: post.matched_theme_id || $json.theme_id || null,\n    matched_keywords: Array.isArray(post.matched_keywords) ? post.matched_keywords : [],\n    relevance_score: Number(post.relevance_score || 0),\n    is_theme_relevant: post.is_theme_relevant !== false\n  }\n}));"
+        "jsCode": "return $input.all().flatMap(({json:source}, index) => {\n  if (!Array.isArray(source.posts)) throw Error('Source has no posts array');\n  return source.posts.map(post => ({pairedItem:{item:index},json:{\n    ...post, platform:post.platform || source.platform || 'website',\n    source_id:source.source_id, matched_theme_id:post.matched_theme_id || source.theme_id || null\n  }}));\n});\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

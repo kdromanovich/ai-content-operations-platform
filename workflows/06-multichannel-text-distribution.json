@@ -32,7 +32,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        736,
+        282,
         608
       ]
     },
@@ -52,7 +52,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        1536,
+        1050,
         608
       ]
     },
@@ -115,8 +115,8 @@
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 1.6,
       "position": [
-        960,
-        608
+        1760,
+        80
       ],
       "retryOnFail": true,
       "waitBetweenTries": 5000,
@@ -124,50 +124,17 @@
     },
     {
       "parameters": {
-        "operation": "update",
-        "tableId": "publications",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "source",
-              "condition": "eq",
-              "keyValue": "wordpress"
-            },
-            {
-              "keyName": "external_id",
-              "condition": "eq",
-              "keyValue": "={{ $('Normalize Webhook or Manual Input').item.json.body.post.ID }}"
-            }
-          ]
-        },
-        "fieldsUi": {
-          "fieldValues": [
-            {
-              "fieldId": "status",
-              "fieldValue": "published"
-            },
-            {
-              "fieldId": "published_at",
-              "fieldValue": "={{ $now.toISO() }}"
-            },
-            {
-              "fieldId": "publication_url",
-              "fieldValue": "={{ $('Normalize Webhook or Manual Input').item.json.body.post.post_permalink }}"
-            }
-          ]
-        }
+        "jsCode": "if ($json.claimed!==true) return [];\nconst original = $('Normalize Webhook or Manual Input').first().json;\nif (!$json.token || $json.channel!=='vk' || $json.post_id!==String(original.body.post.ID))\n  throw Error('Invalid channel reservation');\nreturn [{json:{...original,delivery:$json}}];\n"
       },
       "id": "2390cd8f-c5d2-5f35-9f44-5e44507f4197",
-      "name": "Update WP Status",
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "name": "Check VK Claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1824,
-        512
+        1510,
+        80
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "retryOnFail": false
     },
     {
       "parameters": {},
@@ -256,7 +223,13 @@
     {
       "parameters": {
         "url": "={{ $('Enforce MAX Text Limits').item.json.thumbnail }}",
-        "options": {}
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
@@ -338,62 +311,41 @@
       ],
       "id": "34677221-e272-585a-8115-ac20d17514b5",
       "name": "MAX: Publish Post with Image",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "retryOnFail": false,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "tableId": "publications",
-        "fieldsUi": {
-          "fieldValues": [
-            {
-              "fieldId": "content",
-              "fieldValue": "={{ $('Enforce MAX Text Limits').item.json.max_text }}"
-            },
-            {
-              "fieldId": "content_type",
-              "fieldValue": "post"
-            },
-            {
-              "fieldId": "status",
-              "fieldValue": "published"
-            },
-            {
-              "fieldId": "source",
-              "fieldValue": "MAX: Publish Post with Image"
-            },
-            {
-              "fieldId": "publication_url",
-              "fieldValue": "={{ $('Normalize Webhook or Manual Input').item.json.body.post.post_permalink }}"
-            },
-            {
-              "fieldId": "published_at",
-              "fieldValue": "={{ $now.toISO() }}"
-            },
-            {
-              "fieldId": "media_urls",
-              "fieldValue": "={{ [ $('Normalize Webhook or Manual Input').item.json.body.post_thumbnail ] }}"
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_finish' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:$json.delivery.post_id,p_channel:$json.delivery.channel,p_token:$json.delivery.token,p_receipt:$json.receipt} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
-          ]
+          }
         }
       },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        3360,
+        3600,
         320
       ],
       "id": "67198ffe-79fc-5b0c-9a02-e9bc38e33630",
-      "name": "Record MAX Publication",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "name": "Record MAX Publication"
     },
     {
       "parameters": {
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=✅ <b>Publication completed</b>\n\n📱 <a href=\"https://t.me/YOUR_TELEGRAM_CHANNEL\">Telegram</a>\n🔵 <a href=\"https://vk.com/YOUR_VK_COMMUNITY\">VK</a>\n⭐ <a href=\"https://dzen.ru/YOUR_DZEN_CHANNEL\">Dzen</a>\n💬 <a href=\"https://max.ru/YOUR_MAX_CHANNEL\">MAX</a>\n🧵 <a href=\"{{ $('Threads: Get URL').item.json.url }}\">Threads</a>\n🌐 <a href=\"{{ $('Normalize Webhook or Manual Input').item.json.body.post.post_permalink }}\">WordPress</a>",
+        "text": "=Threads receipt for WordPress {{ $('Normalize Webhook or Manual Input').first().json.body.post.ID }}: {{ $json.state }}. Inspect content_deliveries for the other three channels.",
         "additionalFields": {
           "appendAttribution": false,
           "disable_web_page_preview": true,
@@ -403,8 +355,8 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        4480,
-        816
+        4900,
+        830
       ],
       "id": "d25c14f3-9e89-599c-bbaf-6ddeb9a6dbab",
       "name": "Notify Content Manager",
@@ -430,113 +382,63 @@
         2560,
         800
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "retryOnFail": false,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "tableId": "publications",
-        "fieldsUi": {
-          "fieldValues": [
-            {
-              "fieldId": "content",
-              "fieldValue": "={{ $json.result.caption }}"
-            },
-            {
-              "fieldId": "status",
-              "fieldValue": "published"
-            },
-            {
-              "fieldId": "source",
-              "fieldValue": "telegram"
-            },
-            {
-              "fieldId": "external_id",
-              "fieldValue": "={{ $json.result.message_id }}"
-            },
-            {
-              "fieldId": "publication_url",
-              "fieldValue": "=https://t.me/YOUR_SOURCE_CHANNEL/{{ $json.result.message_id }}"
-            },
-            {
-              "fieldId": "content_type",
-              "fieldValue": "post"
-            },
-            {
-              "fieldId": "published_at",
-              "fieldValue": "={{ $now.toISO() }}"
-            },
-            {
-              "fieldId": "media_urls",
-              "fieldValue": "={{ [ $('Normalize Webhook or Manual Input').item.json.body.post_thumbnail ] }}"
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_finish' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:$json.delivery.post_id,p_channel:$json.delivery.channel,p_token:$json.delivery.token,p_receipt:$json.receipt} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
-          ]
+          }
         }
       },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        2784,
+        3024,
         800
       ],
       "id": "a7302bbe-f65a-5dd5-8b1f-3837a92d0095",
-      "name": "Record Telegram Publication",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "name": "Record Telegram Publication"
     },
     {
       "parameters": {
-        "tableId": "publications",
-        "fieldsUi": {
-          "fieldValues": [
-            {
-              "fieldId": "media_urls",
-              "fieldValue": "={{ [ $('Normalize Webhook or Manual Input').item.json.body.post_thumbnail ] }}"
-            },
-            {
-              "fieldId": "published_at",
-              "fieldValue": "={{ $now.toISO() }}"
-            },
-            {
-              "fieldId": "source",
-              "fieldValue": "vk"
-            },
-            {
-              "fieldId": "external_id",
-              "fieldValue": "={{ $json.response.post_id }}"
-            },
-            {
-              "fieldId": "publication_url",
-              "fieldValue": "=https://example.com/wall-100000001_{{ $json.response.post_id }}"
-            },
-            {
-              "fieldId": "content",
-              "fieldValue": "={{ $('Enforce VK Text Limits').item.json.vk_text }}"
-            },
-            {
-              "fieldId": "status",
-              "fieldValue": "published"
-            },
-            {
-              "fieldId": "content_type",
-              "fieldValue": "post"
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_finish' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:$json.delivery.post_id,p_channel:$json.delivery.channel,p_token:$json.delivery.token,p_receipt:$json.receipt} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
-          ]
+          }
         }
       },
-      "type": "n8n-nodes-base.supabase",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        3360,
+        4000,
         80
       ],
       "id": "f5f8e300-0f00-5144-be25-9569a261d974",
-      "name": "Record VK Publication",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "name": "Record VK Publication"
     },
     {
       "parameters": {
@@ -608,9 +510,7 @@
       ],
       "id": "7fe7b538-a5eb-56be-a442-2795cacae509",
       "name": "Threads: Create Post",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
+      "retryOnFail": false,
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
@@ -643,7 +543,9 @@
       "name": "Threads: Get URL",
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -663,7 +565,13 @@
     {
       "parameters": {
         "url": "={{ $('Normalize Webhook or Manual Input').item.json.body.post_thumbnail }}",
-        "options": {}
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
       },
       "id": "b969e49b-db4e-5462-80d0-b53eef67af5c",
       "name": "Telegram: Download Featured Image",
@@ -697,8 +605,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1312,
-        608
+        1980,
+        80
       ],
       "id": "84b2417a-1ebd-5139-a565-04cac6b24529",
       "name": "Enforce VK Text Limits"
@@ -802,9 +710,7 @@
       ],
       "id": "45f800ab-f86b-5f29-8832-8ac5b403509b",
       "name": "Threads: Create Post RETRY",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
+      "retryOnFail": false,
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
@@ -831,7 +737,7 @@
     {
       "parameters": {
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "={{ '⚠️ <b>Threads не опубликовался после повтора</b>\n\nПост: ' + String($('Normalize Webhook or Manual Input').item.json.body.post.post_title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '\n\nОшибка:\n' + String(JSON.stringify($json) || '').slice(0, 700).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "text": "=No confirmed Threads submission. Review before another write.",
         "additionalFields": {
           "appendAttribution": false,
           "disable_web_page_preview": true,
@@ -852,7 +758,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first();\nconst incoming = input?.json || {};\nconst isManualExecution = $execution.mode === 'manual';\n\n// Require the configured secret for non-manual webhook executions.\nif (incoming?.body?.post && incoming.body.post.ID) {\n  const expectedSecret = String($vars.CONTENT_OPS_WEBHOOK_SECRET || '').trim();\n  const providedSecret = String(\n    incoming.headers?.['x-content-ops-secret'] ||\n    incoming.body?.secret ||\n    incoming.body?.webhook_secret ||\n    ''\n  ).trim();\n  if (!isManualExecution && !expectedSecret) {\n    throw new Error('CONTENT_OPS_WEBHOOK_SECRET is not configured');\n  }\n  if (!isManualExecution && providedSecret !== expectedSecret) {\n    throw new Error('Invalid webhook secret');\n  }\n  const safeIncoming = structuredClone(incoming);\n  if (safeIncoming.body) {\n    delete safeIncoming.body.secret;\n    delete safeIncoming.body.webhook_secret;\n  }\n  return [{ json: { ...safeIncoming, __trigger_source: 'webhook' }, binary: input.binary }];\n}\n\n// Fixture for the Manual Trigger branch.\nconst manualPayload = {\n  headers: {},\n  params: {},\n  query: {},\n  body: {\n    post_id: 1001,\n    post: {\n      ID: 1001,\n      post_title: 'Three practical ways to improve cash-flow visibility',\n      post_content: '<p>A fictional small business introduces a weekly cash-flow review, assigns owners to overdue invoices, and tracks payment risks in one dashboard.</p>',\n      post_status: 'publish',\n      post_permalink: 'https://example.com/sample-business-article/'\n    },\n    post_thumbnail: 'https://example.com/wp-content/uploads/sample-business-cover.jpg',\n    post_permalink: 'https://example.com/sample-business-article/',\n    executionMode: 'manual'\n  }\n};\n\nreturn [{ json: { ...manualPayload, __trigger_source: 'manual' } }];"
+        "jsCode": "const input = $input.first().json;\nconst body = input.body;\nif (['manual','test'].includes($execution.mode)) return [];\nconst secret = $vars.CONTENT_OPS_WEBHOOK_SECRET;\nconst supplied = input.headers?.['x-content-ops-secret'] ?? body?.secret ?? body?.webhook_secret;\nif (typeof secret !== 'string' || !secret.trim() || supplied !== secret)\n  throw Error('Invalid webhook credentials');\nconst post = body?.post;\nif (!post || typeof post !== 'object' || post.post_status !== 'publish')\n  throw Error('A published WordPress article is required');\nconst id = post.ID;\nif (!['number','string'].includes(typeof id) || !/^[1-9]\\d*$/.test(String(id)) ||\n    !Number.isSafeInteger(Number(id)) || (body.post_id!=null && String(body.post_id)!==String(id)))\n  throw Error('Invalid or conflicting WordPress ID');\nconst origin = String($vars.WORDPRESS_BASE_URL || '').replace(/\\/$/, '');\nif (!/^https:\\/\\/[a-z0-9.-]+$/i.test(origin)) throw Error('Configure the WordPress HTTPS origin');\nconst checkUrl = url => {\n  if (typeof url!=='string' || !url.startsWith(origin + '/') || url.length>2048 ||\n      /[\\s\\\\\"'<>]/.test(url)) throw Error('Invalid WordPress URL');\n  return url;\n};\nconst sourceUrl=checkUrl(post.post_permalink || post.link);\nif (typeof post.post_title !== 'string' || !post.post_title.trim() ||\n    typeof post.post_content !== 'string' || !post.post_content.trim())\n  throw Error('Missing article title or content');\n\nreturn [{json:{body:{post:{ID:Number(id),post_title:post.post_title,post_content:post.post_content,\n  post_status:'publish',post_permalink:sourceUrl},post_thumbnail:checkUrl(body.post_thumbnail)}}}];\n"
       },
       "id": "b42ac459-dc15-5f56-a88d-1cbae7054200",
       "name": "Normalize Webhook or Manual Input",
@@ -866,14 +772,20 @@
     {
       "parameters": {
         "url": "={{ $('Normalize Webhook or Manual Input').item.json.body.post_thumbnail }}",
-        "options": {}
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
       },
       "id": "bb4d466a-d960-5582-84a0-5b100000001",
       "name": "VK: Download Featured Image",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        1824,
+        2224,
         80
       ],
       "retryOnFail": true,
@@ -907,7 +819,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        2112,
+        2512,
         0
       ],
       "retryOnFail": true,
@@ -925,7 +837,7 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        2336,
+        2736,
         80
       ]
     },
@@ -951,7 +863,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        2560,
+        2960,
         80
       ],
       "retryOnFail": true,
@@ -998,7 +910,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        2784,
+        3184,
         80
       ],
       "retryOnFail": true,
@@ -1046,38 +958,298 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        3072,
+        3472,
         80
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      "retryOnFail": false,
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "command": "={{ $('Normalize Webhook or Manual Input').item.json.__trigger_source === 'manual' ? 'echo ALLOW_MANUAL' : 'mkdir -p /files/n8n_wordpress_post_locks && if mkdir \"/files/n8n_wordpress_post_locks/post_' + String($('Normalize Webhook or Manual Input').item.json.body.post.ID) + '\" 2>/dev/null; then echo ALLOW_WEBHOOK; else echo DUPLICATE_WEBHOOK; fi' }}"
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_accept_wp' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_envelope:$json.body} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
       },
       "id": "d2806cfb-45ce-5952-8df0-ed48630c4631",
-      "name": "Atomic Duplicate Guard by Post ID",
-      "type": "n8n-nodes-base.executeCommand",
-      "typeVersion": 1,
+      "name": "Confirm WordPress and Register Channels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        288,
+        520,
         608
       ]
     },
     {
       "parameters": {
-        "jsCode": "const marker = String($json.stdout || '').trim();\nconst source = $('Normalize Webhook or Manual Input').item;\n\nif (marker.includes('DUPLICATE_WEBHOOK')) {\n  // Возвращаем 0 items — весь downstream прекращается,\n  // поэтому повтор не доходит ни до AI, ни до одной соцсети.\n  return [];\n}\n\nif (!marker.includes('ALLOW_WEBHOOK') && !marker.includes('ALLOW_MANUAL')) {\n  throw new Error(\n    'DEDUPE_GUARD_UNKNOWN_RESULT: ' +\n    JSON.stringify({ stdout: $json.stdout, stderr: $json.stderr, exitCode: $json.exitCode })\n  );\n}\n\nreturn [{\n  json: source.json,\n  binary: source.binary\n}];"
+        "jsCode": "const event=$('Normalize Webhook or Manual Input').first().json;\nif ($json.post_id!==String(event.body.post.ID) || !Array.isArray($json.channels))\n  throw Error('Unexpected publication receipt');\nreturn $json.channels.length ? [{json:event}] : [];\n"
       },
       "id": "0b773ca4-cb50-5149-a169-2476b1ab466f",
-      "name": "Allow First Webhook Only",
+      "name": "Continue Unstarted Channels",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        512,
+        770,
         608
       ]
+    },
+    {
+      "name": "Reserve VK Delivery",
+      "id": "be2b33d7-8def-5e08-b941-7006393feca4",
+      "position": [
+        1300,
+        80
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_start' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:String($json.body.post.ID),p_channel:'vk'} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Assess VK Receipt",
+      "id": "d03f8c1e-12e7-5e09-a894-ec1093d93e9a",
+      "position": [
+        3775,
+        80
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const delivery = $('Check VK Claim').first().json.delivery;\nconst r = $input.first().json;\nfunction receiptStatus(row) {\n  if (row == null) return null;\n  if (typeof row !== \"object\" || Array.isArray(row)) return \"review\";\n  const errors = row.errors;\n  const hasErrors = errors != null &&\n    (typeof errors !== \"object\" || Object.keys(errors).length > 0);\n  if (row.error || row.errorMessage || row.error_message || hasErrors ||\n      row.accepted === false || row.rejected === true ||\n      row.success === false || row.ok === false) return \"failed\";\n  if ([row.accepted, row.success, row.ok].some(v => v != null && v !== true) ||\n      (row.rejected != null && row.rejected !== false)) return \"review\";\n\n  const codes = [row.statusCode, row.status_code].filter(v => v != null);\n  if (codes.some(v => !Number.isInteger(v) || v < 200 || v >= 300)) return \"failed\";\n  if (new Set(codes).size > 1) return \"review\";\n  if (row.status != null && ![\"number\", \"string\"].includes(typeof row.status)) return \"review\";\n  const state = String(row.status ?? \"\").trim().toLowerCase();\n  if ([\"failed\", \"error\", \"rejected\", \"canceled\", \"cancelled\"].includes(state)) return \"failed\";\n  if ([\"pending\", \"queued\", \"processing\", \"accepted\", \"submitted\", \"in_progress\", \"202\"].includes(state)) return \"poll\";\n  if (state && ![\"published\", \"posted\", \"sent\", \"success\", \"succeeded\", \"completed\", \"complete\", \"done\", \"ok\", \"200\", \"201\"].includes(state)) return \"review\";\n  return codes.includes(202) ? \"poll\" : null;\n}\n// End shared receipt status\nconst cleanId = value => typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value);\nlet provider_id = null, url = null;\nconst valid = [r,r.result,r.response,r.message,r.message?.body,r.body,r.data]\n  .every(row=>receiptStatus(row)===null);\nif (valid && Number.isSafeInteger(r.response?.post_id) && r.response.post_id>0 &&\n    (r.post_id==null || r.post_id===r.response.post_id)) provider_id=String(r.response.post_id);\nconst content = $('Enforce VK Text Limits').first().json.vk_text;\nreturn [{json:{delivery,receipt:{state:provider_id?'confirmed':'review',\n  provider_id,url,content,submission_id:cleanId(r.postSubmissionId)?r.postSubmissionId:null}}}];\n"
+      }
+    },
+    {
+      "name": "Reserve MAX Delivery",
+      "id": "a63de598-49de-5662-b72e-42844de18a33",
+      "position": [
+        1300,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_start' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:String($json.body.post.ID),p_channel:'max'} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Check MAX Claim",
+      "id": "5af07a04-0179-573b-9e8a-ce5eee1082e8",
+      "position": [
+        1510,
+        320
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "if ($json.claimed!==true) return [];\nconst original = $('Normalize Webhook or Manual Input').first().json;\nif (!$json.token || $json.channel!=='max' || $json.post_id!==String(original.body.post.ID))\n  throw Error('Invalid channel reservation');\nreturn [{json:{...original,delivery:$json}}];\n"
+      }
+    },
+    {
+      "name": "Assess MAX Receipt",
+      "id": "d7075af7-1879-58bf-95d5-ee2479793024",
+      "position": [
+        3375,
+        320
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const delivery = $('Check MAX Claim').first().json.delivery;\nconst r = $input.first().json;\nfunction receiptStatus(row) {\n  if (row == null) return null;\n  if (typeof row !== \"object\" || Array.isArray(row)) return \"review\";\n  const errors = row.errors;\n  const hasErrors = errors != null &&\n    (typeof errors !== \"object\" || Object.keys(errors).length > 0);\n  if (row.error || row.errorMessage || row.error_message || hasErrors ||\n      row.accepted === false || row.rejected === true ||\n      row.success === false || row.ok === false) return \"failed\";\n  if ([row.accepted, row.success, row.ok].some(v => v != null && v !== true) ||\n      (row.rejected != null && row.rejected !== false)) return \"review\";\n\n  const codes = [row.statusCode, row.status_code].filter(v => v != null);\n  if (codes.some(v => !Number.isInteger(v) || v < 200 || v >= 300)) return \"failed\";\n  if (new Set(codes).size > 1) return \"review\";\n  if (row.status != null && ![\"number\", \"string\"].includes(typeof row.status)) return \"review\";\n  const state = String(row.status ?? \"\").trim().toLowerCase();\n  if ([\"failed\", \"error\", \"rejected\", \"canceled\", \"cancelled\"].includes(state)) return \"failed\";\n  if ([\"pending\", \"queued\", \"processing\", \"accepted\", \"submitted\", \"in_progress\", \"202\"].includes(state)) return \"poll\";\n  if (state && ![\"published\", \"posted\", \"sent\", \"success\", \"succeeded\", \"completed\", \"complete\", \"done\", \"ok\", \"200\", \"201\"].includes(state)) return \"review\";\n  return codes.includes(202) ? \"poll\" : null;\n}\n// End shared receipt status\nconst cleanId = value => typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value);\nlet provider_id = null, url = null;\nconst valid = [r,r.result,r.response,r.message,r.message?.body,r.body,r.data]\n  .every(row=>receiptStatus(row)===null);\nconst ids = [r.message?.body?.mid,r.body?.mid].filter(x=>x!=null);\nif (valid && new Set(ids).size===1 && cleanId(ids[0])) provider_id=ids[0];\nconst content = $('Enforce MAX Text Limits').first().json.max_text;\nreturn [{json:{delivery,receipt:{state:provider_id?'confirmed':'review',\n  provider_id,url,content,submission_id:cleanId(r.postSubmissionId)?r.postSubmissionId:null}}}];\n"
+      }
+    },
+    {
+      "name": "Reserve Telegram Delivery",
+      "id": "078f8c9f-f64f-516a-aba3-42688aa2cb4a",
+      "position": [
+        1300,
+        770
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_start' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:String($json.body.post.ID),p_channel:'telegram'} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Check Telegram Claim",
+      "id": "f34c6b8c-333c-59b3-8730-ef973f8d5d95",
+      "position": [
+        1510,
+        770
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "if ($json.claimed!==true) return [];\nconst original = $('Normalize Webhook or Manual Input').first().json;\nif (!$json.token || $json.channel!=='telegram' || $json.post_id!==String(original.body.post.ID))\n  throw Error('Invalid channel reservation');\nreturn [{json:{...original,delivery:$json}}];\n"
+      }
+    },
+    {
+      "name": "Assess Telegram Receipt",
+      "id": "1f584967-819b-5c93-a01d-ee70dbc72f2f",
+      "position": [
+        2799,
+        770
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const delivery = $('Check Telegram Claim').first().json.delivery;\nconst r = $input.first().json;\nfunction receiptStatus(row) {\n  if (row == null) return null;\n  if (typeof row !== \"object\" || Array.isArray(row)) return \"review\";\n  const errors = row.errors;\n  const hasErrors = errors != null &&\n    (typeof errors !== \"object\" || Object.keys(errors).length > 0);\n  if (row.error || row.errorMessage || row.error_message || hasErrors ||\n      row.accepted === false || row.rejected === true ||\n      row.success === false || row.ok === false) return \"failed\";\n  if ([row.accepted, row.success, row.ok].some(v => v != null && v !== true) ||\n      (row.rejected != null && row.rejected !== false)) return \"review\";\n\n  const codes = [row.statusCode, row.status_code].filter(v => v != null);\n  if (codes.some(v => !Number.isInteger(v) || v < 200 || v >= 300)) return \"failed\";\n  if (new Set(codes).size > 1) return \"review\";\n  if (row.status != null && ![\"number\", \"string\"].includes(typeof row.status)) return \"review\";\n  const state = String(row.status ?? \"\").trim().toLowerCase();\n  if ([\"failed\", \"error\", \"rejected\", \"canceled\", \"cancelled\"].includes(state)) return \"failed\";\n  if ([\"pending\", \"queued\", \"processing\", \"accepted\", \"submitted\", \"in_progress\", \"202\"].includes(state)) return \"poll\";\n  if (state && ![\"published\", \"posted\", \"sent\", \"success\", \"succeeded\", \"completed\", \"complete\", \"done\", \"ok\", \"200\", \"201\"].includes(state)) return \"review\";\n  return codes.includes(202) ? \"poll\" : null;\n}\n// End shared receipt status\nconst cleanId = value => typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value);\nlet provider_id = null, url = null;\nconst valid = [r,r.result,r.response,r.message,r.message?.body,r.body,r.data]\n  .every(row=>receiptStatus(row)===null);\nif (valid && r.ok===true && Number.isSafeInteger(r.result?.message_id) && r.result.message_id>0 &&\n    (r.message_id==null || r.message_id===r.result.message_id)) provider_id=String(r.result.message_id);\nconst content = $('Telegram Safe Caption').first().json.caption;\nreturn [{json:{delivery,receipt:{state:provider_id?'confirmed':'review',\n  provider_id,url,content,submission_id:cleanId(r.postSubmissionId)?r.postSubmissionId:null}}}];\n"
+      }
+    },
+    {
+      "name": "Reserve Threads Delivery",
+      "id": "ac49f766-bcdc-5414-8997-d9197775b1af",
+      "position": [
+        1300,
+        1088
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_start' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:String($json.body.post.ID),p_channel:'threads'} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Check Threads Claim",
+      "id": "40ee560b-6785-550d-b377-d006bbd7c367",
+      "position": [
+        1510,
+        1088
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "if ($json.claimed!==true) return [];\nconst original = $('Normalize Webhook or Manual Input').first().json;\nif (!$json.token || $json.channel!=='threads' || $json.post_id!==String(original.body.post.ID))\n  throw Error('Invalid channel reservation');\nreturn [{json:{...original,delivery:$json}}];\n"
+      }
+    },
+    {
+      "name": "Record Threads Publication",
+      "id": "7c6f0925-2a77-52ab-aee5-f494f53f0897",
+      "position": [
+        4660,
+        830
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ String($vars.CONTENT_OPS_DB_URL || '').replace(/\\/$/, '') + '/rest/v1/rpc/content_finish' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {p_post:$json.delivery.post_id,p_channel:$json.delivery.channel,p_token:$json.delivery.token,p_receipt:$json.receipt} }}",
+        "options": {
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Assess Threads Receipt",
+      "id": "74f6fb22-67e4-5a60-ad04-4660ec2fca54",
+      "position": [
+        4435,
+        830
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const delivery = $('Check Threads Claim').first().json.delivery;\nconst r = $input.first().json;\nconst submit = $('Threads: Create Post RETRY').isExecuted\n  ? $('Threads: Create Post RETRY').first().json : $('Threads: Create Post').first().json;\nconst requestId = submit.postSubmissionId;\nfunction receiptStatus(row) {\n  if (row == null) return null;\n  if (typeof row !== \"object\" || Array.isArray(row)) return \"review\";\n  const errors = row.errors;\n  const hasErrors = errors != null &&\n    (typeof errors !== \"object\" || Object.keys(errors).length > 0);\n  if (row.error || row.errorMessage || row.error_message || hasErrors ||\n      row.accepted === false || row.rejected === true ||\n      row.success === false || row.ok === false) return \"failed\";\n  if ([row.accepted, row.success, row.ok].some(v => v != null && v !== true) ||\n      (row.rejected != null && row.rejected !== false)) return \"review\";\n\n  const codes = [row.statusCode, row.status_code].filter(v => v != null);\n  if (codes.some(v => !Number.isInteger(v) || v < 200 || v >= 300)) return \"failed\";\n  if (new Set(codes).size > 1) return \"review\";\n  if (row.status != null && ![\"number\", \"string\"].includes(typeof row.status)) return \"review\";\n  const state = String(row.status ?? \"\").trim().toLowerCase();\n  if ([\"failed\", \"error\", \"rejected\", \"canceled\", \"cancelled\"].includes(state)) return \"failed\";\n  if ([\"pending\", \"queued\", \"processing\", \"accepted\", \"submitted\", \"in_progress\", \"202\"].includes(state)) return \"poll\";\n  if (state && ![\"published\", \"posted\", \"sent\", \"success\", \"succeeded\", \"completed\", \"complete\", \"done\", \"ok\", \"200\", \"201\"].includes(state)) return \"review\";\n  return codes.includes(202) ? \"poll\" : null;\n}\n// End shared receipt status\nconst cleanId = value => typeof value==='string' && /^[A-Za-z0-9_.:-]{1,160}$/.test(value);\nlet provider_id = null, url = null;\n// Check the same envelope fields for status, link and submission identity.\nconst layers = root => [root, root?.data, root?.result, root?.response, root?.body, root?.message, root?.message?.body]\n  .filter(x=>x!=null);\nconst poll = layers(r);\nconst sent = layers(submit);\nconst all = [...poll,...sent];\nconst ids = all.map(x=>x.postSubmissionId).filter(x=>x!=null);\nconst links = all.flatMap(x=>[x.publicUrl,x.url]).filter(x=>x!=null && x!=='');\nconst link = r.publicUrl || r.url;\nconst ref = typeof link==='string' && /^https:\\/\\/(?:www\\.)?threads\\.(?:net|com)\\/@[\\w.-]+\\/post\\/([\\w-]+)\\/?$/.exec(link);\nconst valid = poll.every(x=>receiptStatus(x)===null);\nconst submissionOK = sent.every(x=>[null,'poll'].includes(receiptStatus(x)));\nif (valid && submissionOK && cleanId(requestId) && ids.every(id=>id===requestId) &&\n    new Set(links).size===1 && ref) { url=link; provider_id=ref[1]; }\nconst content = $('Threads: Create Post RETRY').isExecuted\n ? $('Enforce Threads Retry Limits').first().json.threads_text\n : $('Enforce Threads Text Limits').first().json.threads_text;\nreturn [{json:{delivery,receipt:{state:provider_id?'confirmed':'review',\n  provider_id,url,content,submission_id:cleanId(requestId)?requestId:null}}}];\n"
+      }
+    },
+    {
+      "name": "Explicit Threads Rejection?",
+      "id": "2d536edf-afdf-5983-aaf3-981fef754628",
+      "position": [
+        2820,
+        1320
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.rejected === true && $json.accepted === false && !$json.postSubmissionId && $json.error?.code === 'invalid_text' }}",
+              "value2": true
+            }
+          ]
+        }
+      }
     }
   ],
   "connections": {
@@ -1096,7 +1268,7 @@
       "main": [
         [
           {
-            "node": "Generate VK Version",
+            "node": "Confirm WordPress and Register Channels",
             "type": "main",
             "index": 0
           }
@@ -1107,32 +1279,22 @@
       "main": [
         [
           {
-            "node": "Update WP Status",
+            "node": "Reserve VK Delivery",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Generate Telegram Version",
+            "node": "Reserve MAX Delivery",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Telegram: Download Featured Image",
+            "node": "Reserve Telegram Delivery",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Generate MAX Version",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Generate Threads Version",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "VK: Download Featured Image",
+            "node": "Reserve Threads Delivery",
             "type": "main",
             "index": 0
           }
@@ -1231,7 +1393,7 @@
       "main": [
         [
           {
-            "node": "Record MAX Publication",
+            "node": "Assess MAX Receipt",
             "type": "main",
             "index": 0
           }
@@ -1242,7 +1404,7 @@
       "main": [
         [
           {
-            "node": "Record Telegram Publication",
+            "node": "Assess Telegram Receipt",
             "type": "main",
             "index": 0
           }
@@ -1297,7 +1459,7 @@
       "main": [
         [
           {
-            "node": "Notify Content Manager",
+            "node": "Assess Threads Receipt",
             "type": "main",
             "index": 0
           }
@@ -1341,7 +1503,7 @@
       "main": [
         [
           {
-            "node": "Guard: Valid Image",
+            "node": "VK: Download Featured Image",
             "type": "main",
             "index": 0
           }
@@ -1370,7 +1532,7 @@
         ],
         [
           {
-            "node": "Regenerate Threads Version for Retry",
+            "node": "Explicit Threads Rejection?",
             "type": "main",
             "index": 0
           }
@@ -1421,6 +1583,11 @@
         ],
         [
           {
+            "node": "Assess Threads Receipt",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Alert on Threads Retry Failure",
             "type": "main",
             "index": 0
@@ -1432,7 +1599,7 @@
       "main": [
         [
           {
-            "node": "Atomic Duplicate Guard by Post ID",
+            "node": "Guard: Publish Status",
             "type": "main",
             "index": 0
           }
@@ -1503,6 +1670,61 @@
       "main": [
         [
           {
+            "node": "Assess VK Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm WordPress and Register Channels": {
+      "main": [
+        [
+          {
+            "node": "Continue Unstarted Channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue Unstarted Channels": {
+      "main": [
+        [
+          {
+            "node": "Guard: Valid Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve VK Delivery": {
+      "main": [
+        [
+          {
+            "node": "Check VK Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check VK Claim": {
+      "main": [
+        [
+          {
+            "node": "Generate VK Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess VK Receipt": {
+      "main": [
+        [
+          {
             "node": "Record VK Publication",
             "type": "main",
             "index": 0
@@ -1510,22 +1732,133 @@
         ]
       ]
     },
-    "Atomic Duplicate Guard by Post ID": {
+    "Reserve MAX Delivery": {
       "main": [
         [
           {
-            "node": "Allow First Webhook Only",
+            "node": "Check MAX Claim",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Allow First Webhook Only": {
+    "Check MAX Claim": {
       "main": [
         [
           {
-            "node": "Guard: Publish Status",
+            "node": "Generate MAX Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess MAX Receipt": {
+      "main": [
+        [
+          {
+            "node": "Record MAX Publication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve Telegram Delivery": {
+      "main": [
+        [
+          {
+            "node": "Check Telegram Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Telegram Claim": {
+      "main": [
+        [
+          {
+            "node": "Generate Telegram Version",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram: Download Featured Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess Telegram Receipt": {
+      "main": [
+        [
+          {
+            "node": "Record Telegram Publication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve Threads Delivery": {
+      "main": [
+        [
+          {
+            "node": "Check Threads Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Threads Claim": {
+      "main": [
+        [
+          {
+            "node": "Generate Threads Version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Threads Publication": {
+      "main": [
+        [
+          {
+            "node": "Notify Content Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess Threads Receipt": {
+      "main": [
+        [
+          {
+            "node": "Record Threads Publication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explicit Threads Rejection?": {
+      "main": [
+        [
+          {
+            "node": "Regenerate Threads Version for Retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Assess Threads Receipt",
             "type": "main",
             "index": 0
           }

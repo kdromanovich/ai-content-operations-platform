@@ -8,7 +8,5 @@
     "post_status": "publish",
     "post_permalink": "https://example.com/sample-business-article/"
   },
-  "post_thumbnail": "https://example.com/wp-content/uploads/sample-business-cover.jpg",
-  "executionMode": "test"
+  "post_thumbnail": "https://example.com/wp-content/uploads/sample-business-cover.jpg"
 }
-
