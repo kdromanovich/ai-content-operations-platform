@@ -80,6 +80,8 @@ PGHOST=127.0.0.1 CONTENT_TEST_DB=disposable bash scripts/test-coordination.sh
 
 ## Live integration boundary
 
+Workflow 02 resolves relative HTML, RSS and Atom links against the configured fetch address. It accepts HTTP(S) links with ASCII hostnames or dotted IPv4 addresses and drops fragments before deduplication. Set the final page or feed address because the parser ignores base tags and redirect destinations.
+
 The [exports](workflows/) are inactive. The original environment used self-hosted n8n 2.17.5. A real installation needs its own schema, credentials, account selections, enabled nodes, webhooks, writable storage and FFmpeg. Some providers charge for use. Follow the [setup notes](docs/SETUP.md) in an isolated environment. Manual triggers in the first five workflows can call external services once configured. Use the Node replay for a safe walkthrough.
 
 [MIT](LICENSE)

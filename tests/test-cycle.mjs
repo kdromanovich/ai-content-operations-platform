@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { cycle, event, inbox, options, stageOne, topics } from "../scripts/run-cycle.mjs";
 import { node, one, run } from "../scripts/nodes.mjs";
 import { reconcile } from "../scripts/reconcile-publications.mjs";
@@ -25,6 +26,75 @@ test("archive keeps its running total across overlapping pages and stops at the 
   assert.equal(stageOne(first, [18, 20]).total_posts_collected, 3);
   assert.equal(stageOne(cursor, []).continue_loop, false);
   assert.throws(() => stageOne(next, []), /cursor/);
+});
+
+// The n8n Code sandbox lacks the URL global available to Node's fixture adapter.
+function websiteLinks(data, fetch_url) {
+  const source = {
+    "Get Active Theme": { id: 1, keywords: ["news"] },
+    "Set Initial Variables": { source_id: 2, source_url: "https://example.com/", fetch_url },
+  };
+  const code = node(2, "Parse Website Data").parameters.jsCode;
+  const [result] = runInNewContext(`(() => {\n${code}\n})()`, {
+    URL: undefined,
+    $input: { first: () => ({ json: { data } }) },
+    $: (name) => ({ first: () => ({ json: source[name] }) }),
+  });
+  return Array.from(result.json.posts, (post) => post.external_url);
+}
+
+const anchors = (...links) => links.map((url) => `<a href="${url}">Daily news</a>`).join("");
+
+test("website links resolve against the fetch address without the URL global", () => {
+  const html = anchors(
+    "/first#top",
+    "story",
+    "./story#comments",
+    "../last",
+    "../../../root",
+    "?p=2&amp;sort=recent#top",
+    "//media.example.com/item",
+    "http://example.com/article",
+  );
+  const origin = "https://example.com:8443";
+  assert.deepEqual(websiteLinks(html, origin + "/a/b/list?p=1#old"), [
+    origin + "/first",
+    origin + "/a/b/story",
+    origin + "/a/last",
+    origin + "/root",
+    origin + "/a/b/list?p=2&sort=recent",
+    "https://media.example.com/item",
+    "http://example.com/article",
+  ]);
+});
+
+test("relative RSS and Atom links use the feed directory and preserve HTTP", () => {
+  const base = "http://example.com/feed/";
+  const rss = "<rss><channel><item><title>Daily news</title><link>../first</link></item></channel></rss>";
+  assert.deepEqual(websiteLinks(rss, base), ["http://example.com/first"]);
+  const atom = `<feed>
+    <entry><title>Daily news</title><link href="local?x=1&amp;y=2"/></entry>
+    <entry><title>Daily news</title><link href="//media.example.com/story"/></entry>
+  </feed>`;
+  assert.deepEqual(websiteLinks(atom, base), [
+    "http://example.com/feed/local?x=1&y=2",
+    "http://media.example.com/story",
+  ]);
+});
+
+test("equivalent HTTP paths share a single article even with dots in the base", () => {
+  const html = anchors("story/", "/story/.", "HTTP://192.0.2.1:80/x/%2e%2e/story/#comments");
+  assert.deepEqual(websiteLinks(html, "http://192.0.2.1/feed/.."), ["http://192.0.2.1/story/"]);
+});
+
+test("website links skip anchors, malformed addresses and unsupported schemes", () => {
+  const html = anchors(
+    "#section", "javascript:alert(1)", "mailto:editor@example.com", "httpx://example.com/",
+    "http:/broken", "///missing-host", "//user@example.com/", "https://bad..host/",
+    "//example.com:65536/", "//127.1/", "//192.0.2.999/", "bad path", "bad\\path", "/bad%xx", "/good",
+  );
+  assert.deepEqual(websiteLinks(html, "https://example.com/"), ["https://example.com/good"]);
+  assert.deepEqual(websiteLinks(anchors("/a", "b", "//example.com/c"), "file:///page"), []);
 });
 
 test("separate source IDs survive a batch. Conflicting reuse fails before writes", () => {
